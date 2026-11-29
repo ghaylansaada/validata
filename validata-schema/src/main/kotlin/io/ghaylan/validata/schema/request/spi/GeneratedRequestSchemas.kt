@@ -25,8 +25,12 @@ import io.ghaylan.validata.schema.spi.ServiceLoaderMerge
  *
  * Duplicate endpoint ids fail with both contributors named.
  * Production code never resets the cache; [resetForTests] exists only for test isolation
- * (also called from dependent modules' tests — keep public).*
- * 
+ * (also called from dependent modules' tests — keep public).
+ *
+ * Call [all] once at host startup before serving traffic (Spring hosts do this in
+ * `ValidationRegistryInitializer.afterPropertiesSet`) so concurrent first requests do not
+ * contend on the classpath load.
+ *
  * @author Ghaylan Saada
  */
 object GeneratedRequestSchemas {

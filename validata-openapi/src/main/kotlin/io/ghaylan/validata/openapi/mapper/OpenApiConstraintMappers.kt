@@ -16,13 +16,16 @@
 package io.ghaylan.validata.openapi.mapper
 
 import java.util.*
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Discovers [OpenApiConstraintMapper] implementations via [ServiceLoader].
  *
  * Built-ins (if any) and app mappers are loaded once from ServiceLoader
- * (`META-INF/services/` + [OpenApiConstraintMapper]'s binary name).*
- * 
+ * (`META-INF/services/` + [OpenApiConstraintMapper]'s binary name). Uses [ReentrantLock]
+ * so a cold load does not pin a virtual-thread carrier on JDK 21.
+ *
  * @author Ghaylan Saada
  */
 object OpenApiConstraintMappers {
@@ -32,6 +35,11 @@ object OpenApiConstraintMappers {
 	 */
 	@Volatile
 	private var cached: List<OpenApiConstraintMapper>? = null
+
+	/**
+	 * Private lock for load / [resetForTests].
+	 */
+	private val lock = ReentrantLock()
 	
 	/**
 	 * Returns every mapper on the classpath (built-ins + app SPI), loading and caching on first call.
@@ -40,7 +48,7 @@ object OpenApiConstraintMappers {
 	 */
 	fun all(): List<OpenApiConstraintMapper> {
 		cached?.let { return it }
-		return synchronized(this) {
+		return lock.withLock {
 			cached ?: load().also { cached = it }
 		}
 	}
@@ -49,7 +57,7 @@ object OpenApiConstraintMappers {
 	 * Clears the cache so tests can reload after classpath or ServiceLoader changes.
 	 */
 	fun resetForTests() {
-		synchronized(this) {
+		lock.withLock {
 			cached = null
 		}
 	}

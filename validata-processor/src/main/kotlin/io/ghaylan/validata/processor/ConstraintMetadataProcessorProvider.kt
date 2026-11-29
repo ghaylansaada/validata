@@ -41,7 +41,7 @@ class ConstraintMetadataProcessorProvider: SymbolProcessorProvider {
 	 * Side effects: none.
 	 *
 	 * @param environment KSP logger, code generator, and options for this round.
-	 * @return Metadata processor for this compilation.	 
+	 * @return Metadata processor for this compilation.
 	 */
 	override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
 		ConstraintMetadataProcessor(environment)

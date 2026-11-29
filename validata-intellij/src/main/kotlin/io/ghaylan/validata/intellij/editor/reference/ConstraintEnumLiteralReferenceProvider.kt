@@ -86,7 +86,11 @@ internal class ConstraintEnumLiteralReferenceProvider: PsiReferenceProvider() {
 			?: return PsiReference.EMPTY_ARRAY
 		val host = matchTypedLiteralHost(annotation, argument, stringTemplate)
 			?: return PsiReference.EMPTY_ARRAY
-		val typeFq = ConstraintEnumLiteralSupport.subjectTypeFq(annotation, host.parameterName)
+		val typeFq = ConstraintEnumLiteralSupport.subjectTypeFq(
+			annotation,
+			host.parameterName,
+			host.target,
+		)
 		val enumClass = ConstraintEnumLiteralSupport.findEnumClass(annotation, typeFq)
 			?: return PsiReference.EMPTY_ARRAY
 		val raw = stringTemplate.entries.joinToString(separator = "") { it.text }

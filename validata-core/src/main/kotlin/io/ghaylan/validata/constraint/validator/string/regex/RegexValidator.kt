@@ -18,12 +18,10 @@ package io.ghaylan.validata.constraint.validator.string.regex
 import io.ghaylan.validata.constraint.ConstraintValidator
 import io.ghaylan.validata.constraint.annotation.RegexConstraint
 import io.ghaylan.validata.constraint.validator.ConstraintLiteralCache
-import io.ghaylan.validata.constraint.validator.string.PatternMatcherReuse
 import io.ghaylan.validata.model.ConstraintError
 import io.ghaylan.validata.model.ConstraintErrorCode
 import io.ghaylan.validata.model.ConstraintErrorDefinition
 import io.ghaylan.validata.runtime.ValidationContext
-import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
@@ -38,8 +36,8 @@ import java.util.regex.Pattern
  *
  * User-supplied patterns and long inputs are ReDoS vectors. Before matching, this validator
  * rejects values longer than [MAX_INPUT_LENGTH] with [ConstraintErrorCode.TEXT_PATTERN_MISMATCH]
- * (fail closed — never hang the request thread). Matching reuses a thread-local [Matcher]
- * via [PatternMatcherReuse] so the success path does not allocate a matcher per call.
+ * (fail closed — never hang the request thread). Each check allocates a short-lived matcher
+ * (no ThreadLocal — safe under virtual threads).
  *
  * Error: [ConstraintErrorCode.TEXT_PATTERN_MISMATCH]. Messages prefer [RegexConstraint.name]
  * over echoing a potentially huge pattern. Failures attach the [RegexConstraint].
@@ -105,7 +103,7 @@ object RegexValidator : ConstraintValidator<CharSequence, RegexConstraint>() {
 			metadata = constraint,
 		)
 
-		if (PatternMatcherReuse.matches(pattern, value)) return null
+		if (pattern.matcher(value).matches()) return null
 
 		return ConstraintError(
 			code = ConstraintErrorCode.TEXT_PATTERN_MISMATCH,

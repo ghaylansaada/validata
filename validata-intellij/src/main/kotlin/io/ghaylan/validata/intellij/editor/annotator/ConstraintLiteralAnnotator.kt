@@ -279,7 +279,7 @@ class ConstraintLiteralAnnotator : Annotator {
 		}
 
 		if (ConstraintArgKind.TYPED_LITERAL in host.kinds) {
-			val typeFq = typedLiteralSubjectFq(annotation, host.parameterName)
+			val typeFq = typedLiteralSubjectFq(annotation, host.parameterName, host.target)
 			val enumNames = enumConstantNames(annotation, typeFq)
 			val err = ConstraintLiteralFormats.typedLiteralError(raw, typeFq, enumNames)
 			if (err != null) {
@@ -410,14 +410,19 @@ class ConstraintLiteralAnnotator : Annotator {
 	/**
 	 * Subject type FQCN for typed-literal checks on [parameterName].
 	 *
+	 * Passes [target] so ELEMENT hosts (`@Contains` / `@In` list items) resolve the
+	 * collection element type rather than the outer collection FQCN.
+	 *
 	 * @param annotation use-site constraint
 	 * @param parameterName metadata parameter name
+	 * @param target VALUE vs ELEMENT from the merged [ConstraintArgMetadataHost]
 	 * @return FQCN, or `null` when the subject type cannot be resolved
 	 */
 	private fun typedLiteralSubjectFq(
 		annotation: KtAnnotationEntry,
 		parameterName: String,
-	): String? = ConstraintEnumLiteralSupport.subjectTypeFq(annotation, parameterName)
+		target: ConstraintArgTarget,
+	): String? = ConstraintEnumLiteralSupport.subjectTypeFq(annotation, parameterName, target)
 
 	/**
 	 * Parses a simple integer annotation argument (`40`, `-1`, `1_000`).

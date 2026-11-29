@@ -43,7 +43,7 @@ class SchemaProcessorProvider: SymbolProcessorProvider {
 	 * Side effects: none.
 	 *
 	 * @param environment KSP logger, code generator, and options for this round.
-	 * @return Processor that emits object/endpoint schema factories for this round.	 
+	 * @return Processor that emits object/endpoint schema factories for this round.
 	 */
 	override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
 		SchemaProcessor(environment)

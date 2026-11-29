@@ -26,8 +26,12 @@ import java.util.*
  * (also called from dependent modules' tests — keep public).
  *
  * Duplicate schemas for the same [Class] fail with both contributors named.
- * This is not a Spring bean lookup.*
- * 
+ * This is not a Spring bean lookup.
+ *
+ * Call [all] once at host startup before serving traffic (Spring hosts do this in
+ * `ValidationRegistryInitializer.afterPropertiesSet`) so concurrent first requests do not
+ * contend on the classpath load.
+ *
  * @author Ghaylan Saada
  */
 object GeneratedSchemas {

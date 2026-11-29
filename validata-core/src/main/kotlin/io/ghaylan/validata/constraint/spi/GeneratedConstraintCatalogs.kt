@@ -19,6 +19,8 @@ import io.ghaylan.validata.constraint.spi.GeneratedConstraintCatalogs.cached
 import io.ghaylan.validata.constraint.spi.GeneratedConstraintCatalogs.load
 import io.ghaylan.validata.internal.TypeInfo
 import java.util.*
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Merges every [ConstraintCatalog] on the classpath via [ServiceLoader].
@@ -57,9 +59,11 @@ object GeneratedConstraintCatalogs {
 	private var cached: List<ConstraintCatalogEntry>? = null
 	
 	/**
-	 * Private monitor for load / [resetForTests]. Avoids contending on the public object monitor.
+	 * Private [ReentrantLock] for load / [resetForTests]. Avoids JDK 21 virtual-thread carrier
+	 * pinning from `synchronized` during cold [ServiceLoader] loads, and avoids contending on
+	 * the public object monitor.
 	 */
-	private val lock = Any()
+	private val lock = ReentrantLock()
 	
 	/**
 	 * Every catalog entry discovered on the classpath.
@@ -72,7 +76,7 @@ object GeneratedConstraintCatalogs {
 	 */
 	fun all(): List<ConstraintCatalogEntry> {
 		cached?.let { return it }
-		return synchronized(lock) {
+		return lock.withLock {
 			cached ?: load().also { cached = it }
 		}
 	}
@@ -83,7 +87,7 @@ object GeneratedConstraintCatalogs {
 	 * Mutates [cached] under lock. Not intended for production use.	 
 	 */
 	fun resetForTests() {
-		synchronized(lock) {
+		lock.withLock {
 			cached = null
 		}
 	}

@@ -89,7 +89,7 @@ class ConstraintErrorCodeContractTest {
 			"NUMBER_TOO_SMALL" to "Number is smaller than the permitted minimum.",
 			"NUMBER_TOO_LARGE" to "Number is larger than the permitted maximum.",
 			"NUMBER_NOT_POSITIVE" to "Number must be greater than zero.",
-			"NUMBER_NOT_NEGATIVE" to "Number must be less than zero.",
+			"NUMBER_NOT_NEGATIVE" to "Number must not be negative.",
 			"NUMBER_ZERO_NOT_ALLOWED" to "Number must not be zero.",
 			"NUMBER_NOT_INTEGER" to "Number must be an integer.",
 			"NUMBER_NOT_FINITE" to "Number must be finite.",

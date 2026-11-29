@@ -57,7 +57,7 @@ class AttributeBag {
 	 * Like [getOrCompute], but [lookupKey] is used only for map probing and need not be retained.
 	 *
 	 * On a miss, stores under [storeKey] (immutable key that equals [lookupKey]). Used by
-	 * `@Distinct` to probe with a ThreadLocal key and allocate a stable key only on miss.
+	 * `@Distinct` to probe with a stack-local key and allocate a stable key only on miss.
 	 *
 	 * Mutates the bag on miss: allocates the map if needed and retains [storeKey]'s result.
 	 *

@@ -222,6 +222,11 @@ subprojects {
 	plugins.withId("java") {
 		tasks.withType<Test>().configureEach {
 			useJUnitPlatform()
+			/*
+			 * KSP / kctfork compile-testing needs more than Gradle's default 512m
+			 * worker heap; otherwise processor integration tests OOM under load.
+			 */
+			maxHeapSize = "2g"
 			testLogging {
 				events("passed", "skipped", "failed")
 				showStandardStreams = false

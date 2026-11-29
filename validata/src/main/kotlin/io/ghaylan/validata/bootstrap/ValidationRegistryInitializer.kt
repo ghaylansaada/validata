@@ -17,6 +17,8 @@ package io.ghaylan.validata.bootstrap
 
 import io.ghaylan.validata.constraint.spi.GeneratedConstraintCatalogs
 import io.ghaylan.validata.engine.ValidationRegistry
+import io.ghaylan.validata.schema.request.spi.GeneratedRequestSchemas
+import io.ghaylan.validata.schema.spi.GeneratedSchemas
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.context.ApplicationContext
 import org.springframework.context.ApplicationContextAware
@@ -32,15 +34,16 @@ import org.springframework.context.event.ContextRefreshedEvent
  *
  * Must not be used from Spring-free modules (`validata-core`, `validata-schema`).
  *
- * ### Catalog warm-up
+ * ### SPI warm-up
  *
- * [afterPropertiesSet] calls [GeneratedConstraintCatalogs.all] before registering validators so the
- * `ServiceLoader` scan and collision check complete during host bootstrap — not on the first
- * concurrent request. Cold-start hosts that skip this initializer must warm the catalog themselves
- * before serving traffic (audit Task 1.2).
+ * [afterPropertiesSet] eagerly loads [GeneratedConstraintCatalogs], [GeneratedSchemas], and
+ * [GeneratedRequestSchemas] before registering validators so `ServiceLoader` scans and collision
+ * checks complete during host bootstrap — not on the first concurrent request (important under
+ * virtual threads on JDK 21, where `synchronized` + classpath I/O can pin carriers). Cold-start
+ * hosts that skip this initializer must warm those caches themselves before serving traffic.
  *
- * @property registry Engine-side registry bean to populate (injected; never looked up statically).*
- * 
+ * @property registry Engine-side registry bean to populate (injected; never looked up statically).
+ *
  * @author Ghaylan Saada
  */
 class ValidationRegistryInitializer(
@@ -62,14 +65,16 @@ class ValidationRegistryInitializer(
 	}
 	
 	/**
-	 * Eagerly loads [GeneratedConstraintCatalogs] then registers validators into [registry].
+	 * Eagerly loads classpath SPI snapshots then registers validators into [registry].
 	 *
 	 * Runs earlier than [onApplicationEvent] so the engine can resolve validators while other
-	 * beans finish initializing. Catalog warm-up ensures first-request paths do not pay a full
-	 * `ServiceLoader` scan under concurrency.	 
+	 * beans finish initializing. Warm-up ensures first-request paths do not pay a full
+	 * `ServiceLoader` scan under concurrency (including virtual-thread request storms).
 	 */
 	override fun afterPropertiesSet() {
 		GeneratedConstraintCatalogs.all()
+		GeneratedSchemas.all()
+		GeneratedRequestSchemas.all()
 		registry.registerValidators(ConstraintValidatorCatalog.buildValidators(appContext))
 	}
 	

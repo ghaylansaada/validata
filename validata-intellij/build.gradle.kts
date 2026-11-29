@@ -53,7 +53,7 @@ intellijPlatform {
 	pluginConfiguration {
 		id = "io.ghaylansaada.validata"
 		name = "Validata"
-		version = "1.0.0"
+		version = "1.0.1"
 		description = """
 		    Intelligent IntelliJ IDEA support for Validata. Get autocomplete, navigation,
 		    rename refactoring, semantic highlighting, and real-time diagnostics for
@@ -77,7 +77,7 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
-// Unified IDEA 2026.2+ ships Ultimate licensing (com.intellij.modules.ultimate).
+// Unified IDEA 2026.2+ / 2026.3+ ships Ultimate licensing (com.intellij.modules.ultimate).
 // Its post-startup extension fails constructor injection in headless platform tests
 // ("Cannot create extension class=B.B.B.B.s"). We don't need Ultimate; disable it.
 tasks.named<PrepareSandboxTask>("prepareTestSandbox") {

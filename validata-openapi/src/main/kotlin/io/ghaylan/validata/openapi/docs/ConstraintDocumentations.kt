@@ -20,6 +20,8 @@ import io.ghaylan.validata.openapi.docs.ConstraintDocumentations.NONE
 import io.ghaylan.validata.schema.shape.TypeShape
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Discovers [ConstraintDocumentation] implementations via [ServiceLoader] and resolves hints
@@ -29,8 +31,9 @@ import java.util.concurrent.ConcurrentHashMap
  * A supporting documenter that returns [ConstraintDocHints.EMPTY] means “no native facet”, not
  * “unmapped” — the applicator must not set `x-validata-unmapped` in that case.
  *
- * Resolved owners are cached by metadata class after the first lookup.*
- * 
+ * Resolved owners are cached by metadata class after the first lookup. SPI load uses
+ * [ReentrantLock] so a cold load does not pin a virtual-thread carrier on JDK 21.
+ *
  * @author Ghaylan Saada
  */
 object ConstraintDocumentations {
@@ -40,6 +43,11 @@ object ConstraintDocumentations {
 	 */
 	@Volatile
 	private var cached: List<ConstraintDocumentation>? = null
+
+	/**
+	 * Private lock for SPI load / [resetForTests].
+	 */
+	private val lock = ReentrantLock()
 	
 	/**
 	 * Sentinel for “no documenter supports this metadata class”.
@@ -64,7 +72,7 @@ object ConstraintDocumentations {
 	 */
 	fun all(): List<ConstraintDocumentation> {
 		cached?.let { return it }
-		return synchronized(this) {
+		return lock.withLock {
 			cached ?: load().also { cached = it }
 		}
 	}
@@ -73,7 +81,7 @@ object ConstraintDocumentations {
 	 * Clears the SPI and per-class caches so tests can reload after classpath changes.
 	 */
 	fun resetForTests() {
-		synchronized(this) {
+		lock.withLock {
 			cached = null
 			byMetadataClass.clear()
 		}

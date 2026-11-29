@@ -19,8 +19,6 @@ import io.ghaylan.validata.constraint.ConstraintValidator
 import io.ghaylan.validata.constraint.annotation.DistinctConstraint
 import io.ghaylan.validata.constraint.validator.distinct.DistinctContainerSupport.ComboKey
 import io.ghaylan.validata.constraint.validator.distinct.DistinctContainerSupport.FieldExtractor
-import io.ghaylan.validata.constraint.validator.distinct.DistinctValidator.comboProbe
-import io.ghaylan.validata.constraint.validator.distinct.DistinctValidator.planProbe
 import io.ghaylan.validata.constraint.validator.distinct.DistinctValidator.resolveElementPlan
 import io.ghaylan.validata.model.ConstraintError
 import io.ghaylan.validata.model.ConstraintErrorCode
@@ -46,11 +44,12 @@ import io.ghaylan.validata.schema.shape.*
  * ### Hot-path rules
  *
  * - Element checks keep a cached duplicate **set** via [DistinctContainerSupport.allDuplicates].
- * - Element [ElementPlan] lookup uses a ThreadLocal probe key (no per-element string alloc);
- *   probes are [ThreadLocal.remove]d in `finally` so pooled threads do not retain them.
+ * - Element [ElementPlan] lookup uses a stack-local probe key (no per-element string alloc;
+ *   [IntPairKey.copy] allocates the store key only on attribute-bag miss). Safe under virtual
+ *   threads — no ThreadLocal.
  * - Clean scans return [emptySet] — never an empty [HashSet] instance.
  * - Keyed uniqueness (any arity of `by`) uses [ComboKey]; element membership probes with a
- *   ThreadLocal key so the success path never allocates a new key for `contains`.
+ *   stack-local key so `contains` does not allocate an immutable key on the success path.
  *
  * ### Reporting
  *
@@ -77,24 +76,6 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 		ConstraintErrorCode.COLLECTION_DUPLICATE)
 	
 	/**
-	 * Reusable attribute-map probe for [ElementPlan] lookup.
-	 *
-	 * Mutated in [resolveElementPlan] before each [ValidationContext.getOrComputeAttribute] call;
-	 * never stored in the bag (the store key is [IntPairKey.copy]). Cleared via [ThreadLocal.remove]
-	 * in `finally` after each probe use.
-	 */
-	private val planProbe = ThreadLocal.withInitial { IntPairKey(0, 0) }
-	
-	/**
-	 * Reusable [ComboKey] for element-context keyed membership checks.
-	 *
-	 * Filled via [ComboKey.fill] then used only as the argument to `Set.contains`; never inserted
-	 * into a HashSet (stored keys are immutable [ComboKey.from] instances). Cleared via
-	 * [ThreadLocal.remove] in `finally` after each probe use.
-	 */
-	private val comboProbe = ThreadLocal.withInitial { ComboKey.probe(capacity = 4) }
-	
-	/**
 	 * Always `true`: element evaluation needs [ValidationContext.array] for siblings.
 	 */
 	override val requiresArrayContext: Boolean get() = true
@@ -106,8 +87,7 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 	 * placed on the container. Otherwise uses [ValidationContext.array] and a cached [ElementPlan].
 	 *
 	 * Null values skip.
-	 * Side effects: may memoize [ElementPlan] / duplicate sets in [ValidationContext] attributes;
-	 *   mutates ThreadLocal probes.
+	 * Side effects: may memoize [ElementPlan] / duplicate sets in [ValidationContext] attributes.
 	 *
 	 * @param value Element value under test; `null` skips.
 	 * @param constraint Metadata for `by`.
@@ -154,9 +134,9 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 	/**
 	 * Loads or builds the [ElementPlan] for this collection × constraint site.
 	 *
-	 * Probes with ThreadLocal [planProbe] so success-path element visits do not allocate
+	 * Probes with a stack-local [IntPairKey] so success-path element visits do not allocate
 	 * cache-key strings; [IntPairKey.copy] allocates the immutable store key only on miss.
-	 * Always [ThreadLocal.remove]s the probe afterward so pooled worker threads do not retain it.
+	 * No ThreadLocal — safe under virtual threads.
 	 *
 	 * @param context Element cursor (path must still include the index segment).
 	 * @param constraint Stable generated metadata for this annotation site.
@@ -170,16 +150,10 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 	): ElementPlan {
 		val pathId = System.identityHashCode(context.path.beforeLastIndex())
 		val constraintId = System.identityHashCode(constraint)
-		val probe = planProbe.get()
-			.also { it.set(pathId, constraintId) }
-		try {
-			return context.getOrComputeAttribute(probe, storeKey = { probe.copy() }) {
-				ElementPlan.create(constraint, elementShape, pathId, constraintId)
-					?: ElementPlan.NONE
-			}
-		}
-		finally {
-			planProbe.remove()
+		val probe = IntPairKey(pathId, constraintId)
+		return context.getOrComputeAttribute(probe, storeKey = { probe.copy() }) {
+			ElementPlan.create(constraint, elementShape, pathId, constraintId)
+				?: ElementPlan.NONE
 		}
 	}
 	
@@ -217,8 +191,8 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 	/**
 	 * Element-context check for any non-empty [DistinctConstraint.by] (one field or many).
 	 *
-	 * Side effects: memoizes the sibling duplicate-key set; mutates [comboProbe] and always
-	 * [ThreadLocal.remove]s it afterward.
+	 * Side effects: memoizes the sibling duplicate-key set. Membership uses a stack-local
+	 * [ComboKey] probe (not inserted into the set).
 	 *
 	 * @param currentItem Element under test.
 	 * @param array Sibling elements from the array context.
@@ -237,55 +211,39 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 		val duplicateCombos = context.getOrComputeAttribute(plan.duplicatesKey) {
 			DistinctContainerSupport.allDuplicates(array) { item -> ComboKey.from(plan.extractors, item) }
 		}
-		val probe = comboProbe.get()
-		try {
-			probe.fill(plan.extractors, currentItem)
-			if (probe !in duplicateCombos) return null
-			return ConstraintError(
-				code = ConstraintErrorCode.COLLECTION_DUPLICATE,
-				message = DistinctContainerSupport.keyedMessage(fields = plan.fieldsList),
-				metadata = constraint,
-			)
-		}
-		finally {
-			comboProbe.remove()
-		}
+		val probe = ComboKey.probe(capacity = plan.extractors.size.coerceAtLeast(1))
+		probe.fill(plan.extractors, currentItem)
+		if (probe !in duplicateCombos) return null
+		return ConstraintError(
+			code = ConstraintErrorCode.COLLECTION_DUPLICATE,
+			message = DistinctContainerSupport.keyedMessage(fields = plan.fieldsList),
+			metadata = constraint,
+		)
 	}
 	
 	/**
-	 * Mutable int-pair key for attribute-bag probing (path identity × constraint identity).
+	 * Int-pair key for attribute-bag probing (path identity × constraint identity).
+	 *
+	 * Stack-local probes use the same type as stored keys; [copy] allocates the retained
+	 * instance only on attribute-bag miss.
 	 *
 	 * @property a First component, normally a path identity hash.
 	 * @property b Second component, normally a constraint identity hash.
 	 */
 	private class IntPairKey(
-		private var a: Int,
-		private var b: Int) {
-		
-		/**
-		 * Overwrites both components for the next probe.
-		 *
-		 * Mutates this key, invalidating any earlier hash or comparison.
-		 *
-		 * @param first New value for [a].
-		 * @param second New value for [b].
-		 */
-		fun set(
-			first: Int,
-			second: Int) {
-			a = first
-			b = second
-		}
-		
+		private val a: Int,
+		private val b: Int,
+	) {
+
 		/**
 		 * Snapshots the current components into a key safe to retain in the attribute bag.
 		 *
 		 * Side effects: none.
 		 *
-		 * @return Independent key equal to this one at call time.
+		 * @return Independent key equal to this one.
 		 */
 		fun copy(): IntPairKey = IntPairKey(a, b)
-		
+
 		/**
 		 * Structural equality over both components.
 		 *
@@ -297,11 +255,11 @@ object DistinctValidator : ConstraintValidator<Any, DistinctConstraint>() {
 			if (other !is IntPairKey) return false
 			return a == other.a && b == other.b
 		}
-		
+
 		/**
 		 * Hash over both components.
 		 *
-		 * @return Hash consistent with [equals]; changes after [set].
+		 * @return Hash consistent with [equals].
 		 */
 		override fun hashCode(): Int = 31 * a + b
 	}

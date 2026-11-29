@@ -19,6 +19,8 @@ import io.ghaylan.validata.openapi.config.ValidataOpenApiAutoConfiguration
 import io.swagger.v3.oas.models.Operation
 import io.swagger.v3.oas.models.media.Schema
 import java.util.*
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Tracks OpenAPI [Schema] / [Operation] instances that have already been enriched so springdoc's
@@ -29,14 +31,14 @@ import java.util.*
  * across builds. Concurrent document generation is not supported — callers should serialize OpenAPI
  * builds or accept possible double-enrichment / skipped marks.
  *
- * Cleared after each OpenAPI document build via autoconfig [ValidataOpenApiAutoConfiguration].*
- * 
+ * Cleared after each OpenAPI document build via autoconfig [ValidataOpenApiAutoConfiguration].
+ * Uses [ReentrantLock] instead of `synchronized` for JDK 21 virtual-thread friendliness.
+ *
  * @author Ghaylan Saada
  */
 internal object OpenApiEnrichmentCache {
-	
-	
-	private val lock = Any()
+
+	private val lock = ReentrantLock()
 	
 	/**
 	 * Current enrichment generation; bumped on every [clear].
@@ -75,7 +77,7 @@ internal object OpenApiEnrichmentCache {
 	 * Called after each document build; also used by unit tests.	 
 	 */
 	fun clear() {
-		synchronized(lock) {
+		lock.withLock {
 			generation++
 			schemas.clear()
 			operations.clear()
@@ -92,7 +94,7 @@ internal object OpenApiEnrichmentCache {
 	private fun mark(
 		map: IdentityHashMap<Any, Long>,
 		key: Any
-	): Boolean = synchronized(lock) {
+	): Boolean = lock.withLock {
 		val gen = generation
 		val previous = map.put(key, gen)
 		previous != gen

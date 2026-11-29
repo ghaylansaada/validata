@@ -43,7 +43,7 @@ class ConstraintCatalogProcessorProvider: SymbolProcessorProvider {
 	 * Side effects: none.
 	 *
 	 * @param environment KSP logger, code generator, and options for this round.
-	 * @return Catalog processor for this compilation.	 
+	 * @return Catalog processor for this compilation.
 	 */
 	override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
 		ConstraintCatalogProcessor(environment)

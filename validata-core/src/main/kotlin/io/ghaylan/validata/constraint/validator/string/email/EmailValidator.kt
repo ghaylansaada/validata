@@ -17,28 +17,25 @@ package io.ghaylan.validata.constraint.validator.string.email
 
 import io.ghaylan.validata.constraint.ConstraintValidator
 import io.ghaylan.validata.constraint.annotation.EmailConstraint
-import io.ghaylan.validata.constraint.validator.string.PatternMatcherReuse
 import io.ghaylan.validata.constraint.validator.string.email.EmailValidator.pattern
 import io.ghaylan.validata.model.ConstraintError
 import io.ghaylan.validata.model.ConstraintErrorCode
 import io.ghaylan.validata.model.ConstraintErrorDefinition
 import io.ghaylan.validata.runtime.ValidationContext
-import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
  * Checks email syntax (not deliverability) so obviously-invalid addresses never enter the domain.
  *
- * Null subjects are skipped by the engine (presence is `@Required`). The pattern is compiled once at class load;
- * matching reuses a thread-local matcher via [PatternMatcherReuse] so the success path does not allocate
- * a [Matcher] per call.
+ * Null subjects are skipped by the engine (presence is `@Required`). The pattern is compiled once at
+ * class load; each check allocates a short-lived matcher (safe under virtual threads — no ThreadLocal).
  *
  * Error: [ConstraintErrorCode.VALUE_FORMAT_INVALID].
  *
  * Lives as a Kotlin `object` so the constraint catalog can reference a single shared
  * instance without Spring wiring; override via a `@Component` of the same type when an
  * application needs different behavior.
- * 
+ *
  * @author Ghaylan Saada
  */
 object EmailValidator : ConstraintValidator<CharSequence, EmailConstraint>() {
@@ -89,5 +86,5 @@ object EmailValidator : ConstraintValidator<CharSequence, EmailConstraint>() {
 	 * @param value Non-null text under test.
 	 * @return `true` when [pattern] matches.	 
 	 */
-	fun isValid(value: CharSequence): Boolean = PatternMatcherReuse.matches(pattern, value)
+	fun isValid(value: CharSequence): Boolean = pattern.matcher(value).matches()
 }

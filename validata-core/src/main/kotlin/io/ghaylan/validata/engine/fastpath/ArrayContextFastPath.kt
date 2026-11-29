@@ -19,7 +19,6 @@ import io.ghaylan.validata.constraint.ConstraintValidator
 import io.ghaylan.validata.constraint.composition.CompositionConstraint
 import io.ghaylan.validata.engine.ValidatorBackedRunner
 import io.ghaylan.validata.engine.ValidatorEngine
-import io.ghaylan.validata.engine.fastpath.ArrayContextFastPath.cache
 import io.ghaylan.validata.runtime.ValidationContext
 import io.ghaylan.validata.runtime.ValidationContextValue
 import io.ghaylan.validata.schema.constraint.CompiledConstraint
@@ -45,99 +44,71 @@ import java.util.concurrent.ConcurrentHashMap
  * ## Caching
  *
  * Results are memoized by identity of the property constraint list + [IterableShape] instance.
- * Lookups use a [ThreadLocal] probe key so cache hits allocate nothing (audit C.2). Generated
- * schemas reuse those instances for the JVM lifetime, so the map stays bounded under the
- * static-schema contract (same as [SchemaGroupFastPath]).
+ * Lookup keys are immutable stack-allocated value objects (no ThreadLocal — safe under virtual
+ * threads). Generated schemas reuse those list/shape instances for the JVM lifetime, so the map
+ * stays bounded under the static-schema contract (same as [SchemaGroupFastPath]).
  *
  * Visibility is `internal`: only [ValidatorEngine] and same-module tests
- * call this.*
- * 
+ * call this.
+ *
  * @author Ghaylan Saada
  */
 internal object ArrayContextFastPath {
-	
+
 	/**
 	 * Identity key: property constraint list × iterable shape (both process-lifetime singletons
-	 * for generated schemas). Mutable for ThreadLocal probes; immutable copies are stored in
-	 * [cache].	 
+	 * for generated schemas).
 	 */
 	private class NeedsArrayKey(
-		private var propertyConstraints: List<CompiledConstraint>,
-		private var shape: IterableShape,
+		private val propertyConstraints: List<CompiledConstraint>,
+		private val shape: IterableShape,
 	) {
-		
-		fun set(
-			propertyConstraints: List<CompiledConstraint>,
-			shape: IterableShape
-		) {
-			this.propertyConstraints = propertyConstraints
-			this.shape = shape
-		}
-		
-		fun copy(): NeedsArrayKey = NeedsArrayKey(propertyConstraints, shape)
-		
+
 		override fun equals(other: Any?): Boolean {
 			if (this === other) return true
 			if (other !is NeedsArrayKey) return false
 			return propertyConstraints === other.propertyConstraints && shape === other.shape
 		}
-		
-		override fun hashCode(): Int = 31 * System.identityHashCode(propertyConstraints) + System.identityHashCode(shape)
+
+		override fun hashCode(): Int =
+			31 * System.identityHashCode(propertyConstraints) + System.identityHashCode(shape)
 	}
-	
-	/**
-	 * Placeholder shape for ThreadLocal initial value (never used as a real cache key).
-	 */
-	private val probePlaceholderShape = IterableShape(element = ScalarShape(ScalarKind.STRING))
-	
-	/**
-	 * Thread-local probe reused for [cache] lookups; cleared after each [needsArrayContext] call.
-	 */
-	private val probe = ThreadLocal.withInitial {
-		NeedsArrayKey(emptyList(), probePlaceholderShape)
-	}
-	
+
 	/**
 	 * Cache: (propertyConstraints identity, shape identity) → needs array context.
 	 *
 	 * Unbounded by design for static schemas; dynamic hosts that mint unique lists/shapes per
-	 * request should not share this cache without bounds.	 
+	 * request should not share this cache without bounds.
 	 */
 	private val cache = ConcurrentHashMap<NeedsArrayKey, Boolean>()
-	
+
 	/**
 	 * Whether [shape] under [propertyConstraints] needs `context.array` populated for this property.
 	 *
-	 * May write [cache] on first scan. No I/O. Success-path hits allocate no key objects.
+	 * May write [cache] on first scan. No I/O.
 	 *
 	 * @param propertyConstraints Compiled constraints declared on the property itself.
 	 * @param shape Iterable IR shape of the property.
-	 * @return `true` when any reachable validator sets [ConstraintValidator.requiresArrayContext].	 
+	 * @return `true` when any reachable validator sets [ConstraintValidator.requiresArrayContext].
 	 */
 	fun needsArrayContext(
 		propertyConstraints: List<CompiledConstraint>,
 		shape: IterableShape,
 	): Boolean {
-		val lookup = probe.get()
-		lookup.set(propertyConstraints, shape)
-		try {
-			cache[lookup]?.let { return it }
-			val result = anyRequiresArray(propertyConstraints) || shapeRequiresArray(shape)
-			cache.putIfAbsent(lookup.copy(), result)
-			return result
-		}
-		finally {
-			probe.remove()
-		}
+		val key = NeedsArrayKey(propertyConstraints, shape)
+		cache[key]?.let { return it }
+		val result = anyRequiresArray(propertyConstraints) || shapeRequiresArray(shape)
+		cache.putIfAbsent(key, result)
+		return result
 	}
-	
+
 	/**
 	 * Walks [shape] and nested element/key/value nodes for any array-context-requiring constraint.
 	 *
 	 * No I/O or mutation.
 	 *
 	 * @param shape IR node to inspect (iterable, map, object-ref, or scalar/dynamic leaf).
-	 * @return `true` when this subtree needs [ValidationContext.array].	 
+	 * @return `true` when this subtree needs [ValidationContext.array].
 	 */
 	private fun shapeRequiresArray(shape: TypeShape): Boolean = when (shape) {
 		is IterableShape -> anyRequiresArray(shape.constraints) || shapeRequiresArray(shape.element)
@@ -145,7 +116,7 @@ internal object ArrayContextFastPath {
 		is ObjectRefShape -> anyRequiresArray(shape.constraints)
 		else -> anyRequiresArray(shape.constraints)
 	}
-	
+
 	/**
 	 * Returns `true` when any context-aware runner in [constraints] needs array context —
 	 * [ValidatorBackedRunner] with [ConstraintValidator.requiresArrayContext], or a
@@ -154,7 +125,7 @@ internal object ArrayContextFastPath {
 	 * Unknown runner types are ignored. No I/O or mutation.
 	 *
 	 * @param constraints Compiled constraints on a property or type-use node.
-	 * @return `true` when at least one validator needs sibling array context.	 
+	 * @return `true` when at least one validator needs sibling array context.
 	 */
 	private fun anyRequiresArray(constraints: List<CompiledConstraint>): Boolean {
 		for (constraint in constraints) {
