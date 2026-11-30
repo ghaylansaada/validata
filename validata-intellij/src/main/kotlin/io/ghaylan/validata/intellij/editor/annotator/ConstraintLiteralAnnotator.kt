@@ -434,9 +434,13 @@ class ConstraintLiteralAnnotator : Annotator {
 		val text = when (expression) {
 			is KtConstantExpression -> expression.text
 			is KtPrefixExpression -> {
-				val op = expression.operationReference.getReferencedName()
-				if (op != "-" && op != "+") return null
+				// Avoid KtPrefixExpression.getOperationReference(): that method is missing on
+				// Kotlin PSI bundled with IDEA 2025.3–2026.2 (Marketplace binary check).
+				// Sign + baseExpression.text is stable across sinceBuild 253+.
 				val base = expression.baseExpression as? KtConstantExpression ?: return null
+				val raw = expression.text.trimStart()
+				val op = raw.firstOrNull() ?: return null
+				if (op != '-' && op != '+') return null
 				op + base.text
 			}
 			else -> return null
