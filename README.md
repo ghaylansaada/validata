@@ -21,11 +21,11 @@ not executed.
 
 | Pin                    | Value                                                                            |
 |------------------------|----------------------------------------------------------------------------------|
-| Version                | **1.0.1** (`gradle.properties` / `libs.versions.toml`)                           |
+| Version                | **1.0.2** (`gradle.properties` / `libs.versions.toml`)                           |
 | Maven group            | `io.github.ghaylansaada`                                                         |
 | JDK (libraries)        | 21                                                                               |
 | Kotlin                 | 2.4.21                                                                           |
-| KSP                    | 2.3.14 (KSP2 — **not** the same major as Kotlin)                                 |
+| KSP                    | 2.3.15 (KSP2 — **not** the same major as Kotlin)                                 |
 | Spring Boot            | 4.2.0 (compileOnly — your app pins the runtime)                                  |
 | springdoc              | 3.2.1 (verified; compileOnly)                                                    |
 | IntelliJ IDEA          | 2025.3+ (`sinceBuild` 253; built/tested against **2026.3.0.1**)                   |

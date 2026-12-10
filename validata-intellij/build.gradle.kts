@@ -53,7 +53,7 @@ intellijPlatform {
 	pluginConfiguration {
 		id = "io.ghaylansaada.validata"
 		name = "Validata"
-		version = "1.0.1"
+		version = "1.0.2"
 		description = """
 		    Intelligent IntelliJ IDEA support for Validata. Get autocomplete, navigation,
 		    rename refactoring, semantic highlighting, and real-time diagnostics for
