@@ -1458,7 +1458,6 @@ authoring API. Extension helpers live under `constraint/ext/` (`NumberExt`, `Tem
 ## Public API surface
 
 SemVer coverage for these types (and the rest of the framework): [root Stability & SemVer](../README.md#stability--semver).
-This module is **0.x** until the project tags **1.0.0**.
 
 | Area          | Types                                                                                                                                                                                                  |
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

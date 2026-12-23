@@ -114,6 +114,11 @@ internal object CodegenFqns {
 	const val ENDPOINT_ARGUMENT_KIND = "io.ghaylan.validata.schema.request.EndpointArgumentKind"
 
 	/**
+	 * `ModelAttributeSchemas` — flattens `@ModelAttribute` schemas into the query section.
+	 */
+	const val MODEL_ATTRIBUTE_SCHEMAS = "io.ghaylan.validata.schema.request.ModelAttributeSchemas"
+	
+	/**
 	 * `RequestSchemaModule` — SPI interface implemented by generated endpoint-schema aggregators.
 
 	 */
@@ -249,6 +254,7 @@ internal object CodegenFqns {
 		ENDPOINT_SCHEMA,
 		ENDPOINT_ARGUMENT_SLOT,
 		ENDPOINT_ARGUMENT_KIND,
+		MODEL_ATTRIBUTE_SCHEMAS,
 		REQUEST_SCHEMA_MODULE,
 		SCHEMA_ERROR_DOC,
 		COMPILED_CONSTRAINTS,

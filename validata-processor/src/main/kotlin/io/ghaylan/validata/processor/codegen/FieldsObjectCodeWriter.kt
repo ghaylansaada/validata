@@ -100,12 +100,12 @@ internal object FieldsObjectCodeWriter {
 		b.line(" * Regenerated whenever [${model.simpleName}] changes.")
 		b.line(" */")
 		b.block("object $name") {
-			if (model.isPolymorphicRoot && model.properties.isEmpty()) {
+			if (model.isPolymorphicRoot && model.pathProperties.isEmpty()) {
 				line("// Polymorphic root with no shared properties — no path constants.")
 			}
 			else {
 				emitProperties(
-					properties = model.properties.sortedBy { it.declaredName },
+					properties = model.pathProperties.sortedBy { it.declaredName },
 					pathPrefix = "",
 					schemasByQualifiedName = schemasByQualifiedName,
 					pathTypes = mutableSetOf(model.qualifiedName),
@@ -146,14 +146,14 @@ internal object FieldsObjectCodeWriter {
 			}
 			val nestedSchema = schemasByQualifiedName[nestedRef.typeQualifiedName]
 				?: continue
-			if (nestedSchema.properties.isEmpty()) continue
+			if (nestedSchema.pathProperties.isEmpty()) continue
 			val nestedObjectName = nestedObjectName(property.declaredName)
 			addImport(nestedSchema.qualifiedName)
 			line("/** Nested wire paths into `$fullPath` ([${nestedSchema.simpleName}]). */")
 			block("object $nestedObjectName") {
 				pathTypes += nestedRef.typeQualifiedName
 				emitProperties(
-					properties = nestedSchema.properties.sortedBy { it.declaredName },
+					properties = nestedSchema.pathProperties.sortedBy { it.declaredName },
 					pathPrefix = fullPath,
 					schemasByQualifiedName = schemasByQualifiedName,
 					pathTypes = pathTypes,

@@ -23,7 +23,8 @@ import io.ghaylan.validata.schema.Validate
 import org.springframework.web.bind.annotation.*
 
 /**
- * Quick-start `@Validate` API: JSON body on create, and path / query / header on lookup.
+ * Quick-start `@Validate` API: JSON body on create, `@ModelAttribute` query DTO on search, and
+ * path / query / header on lookup.
  *
  * Business 404 is app-owned ([SampleBusinessException]); OpenAPI documents field-level codes
  * with `@ApiError` on request DTOs.
@@ -39,6 +40,12 @@ class UserController {
 	fun create(
 		@RequestBody body: CreateUserRequest
 	): String = "created ${body.name}"
+	
+	@Validate
+	@GetMapping
+	fun search(
+		@ModelAttribute filter: UserSearchFilter
+	): String = "search ${filter.name}"
 	
 	@Validate
 	@GetMapping("/{userId}")

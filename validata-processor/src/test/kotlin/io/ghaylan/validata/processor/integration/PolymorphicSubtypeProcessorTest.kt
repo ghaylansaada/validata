@@ -250,4 +250,46 @@ class PolymorphicSubtypeProcessorTest {
 		assertThat(result.exitCode).isEqualTo(KotlinCompilation.ExitCode.OK)
 	}
 	
+	@Test
+	@DisplayName("polymorphic parents get path constants, also where a DTO nests them")
+	fun polymorphicParentsGetPathConstants() {
+		val result = KspCompileSupport.compile(
+			"""
+			package sample
+
+			import com.fasterxml.jackson.annotation.JsonIgnore
+			import com.fasterxml.jackson.annotation.JsonProperty
+			import io.ghaylan.validata.schema.Validatable
+
+			@Validatable
+			sealed interface Animal {
+				@get:JsonProperty("pet_name")
+				val petName: String
+			}
+
+			@Validatable
+			data class Cat(override val petName: String, val lives: Int) : Animal
+
+			@Validatable(subtypes = [Validatable.Subtype(name = "car", type = Car::class)])
+			abstract class Vehicle(val wheelCount: Int, @field:JsonIgnore val secret: String = "")
+
+			@Validatable
+			class Car : Vehicle(4)
+
+			@Validatable
+			data class Owner(val pet: Animal?)
+			""".trimIndent(),
+		)
+		assertThat(result.exitCode).`as`(result.messages).isEqualTo(KotlinCompilation.ExitCode.OK)
+		val sources = KspCompileSupport.generatedSources(result).associate { it.name to it.readText() }
+		
+		assertThat(sources.getValue("Animal_.kt")).contains("const val PET_NAME: String = \"pet_name\"")
+		assertThat(sources.getValue("Vehicle_.kt"))
+			.contains("const val WHEEL_COUNT: String = \"wheelCount\"")
+			.doesNotContain("SECRET")
+		assertThat(sources.getValue("Cat_.kt"))
+			.contains("const val PET_NAME")
+			.contains("const val LIVES")
+		assertThat(sources.getValue("Owner_.kt")).contains("const val PET_NAME: String = \"pet.pet_name\"")
+	}
 }

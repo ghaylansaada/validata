@@ -21,15 +21,15 @@ not executed.
 
 | Pin                    | Value                                                                            |
 |------------------------|----------------------------------------------------------------------------------|
-| Version                | **1.0.2** (`gradle.properties` / `libs.versions.toml`)                           |
+| Version                | **1.1.0** (`gradle.properties` / `libs.versions.toml`)                           |
 | Maven group            | `io.github.ghaylansaada`                                                         |
 | JDK (libraries)        | 21                                                                               |
-| Kotlin                 | 2.4.21                                                                           |
-| KSP                    | 2.3.15 (KSP2 — **not** the same major as Kotlin)                                 |
-| Spring Boot            | 4.2.0 (compileOnly — your app pins the runtime)                                  |
-| springdoc              | 3.2.1 (verified; compileOnly)                                                    |
-| IntelliJ IDEA          | 2025.3+ (`sinceBuild` 253; built/tested against **2026.3.0.1**)                   |
-| Plugin JDK             | 21 (compatible with the minimum supported IDE)                                   |
+| Kotlin                 | 2.5.0 (consumers need 2.4.0 or later)                                            |
+| KSP                    | 2.3.16 (KSP2 — **not** the same major as Kotlin)                                 |
+| Spring Boot            | 4.2.1 (compileOnly — your app pins the runtime)                                  |
+| springdoc              | 3.3.0 (verified; compileOnly)                                                    |
+| IntelliJ IDEA          | 2026.3+ (`sinceBuild` 263; built/tested against **2026.3.2**)                     |
+| Plugin JDK             | 25 (required by the 2026.3 platform)                                             |
 | Platform Gradle Plugin | 2.20.1                                                                           |
 | Compatibility          | Supported surface **frozen** — see [Stability and SemVer](#stability-and-semver) |
 | Changelog              | [CHANGELOG.md](CHANGELOG.md)                                                     |
@@ -189,7 +189,7 @@ dependencies {
 2. Apply `ksp(validata-processor)` on **every module that declares** `@Validatable`,
    `@Validate`, or a custom `@Constraint` — not only the Boot application module.
 3. Keep Kotlin and KSP on an [official pairing](https://github.com/google/ksp/releases).
-   KSP 2.x version numbers are **not** the Kotlin version (`2.3.x` with Kotlin `2.4.x` is
+   KSP 2.x version numbers are **not** the Kotlin version (`2.3.x` with Kotlin `2.5.x` is
    expected).
 4. Pin Spring Boot (and springdoc, if used) yourself. Validata compiles against them as
    `compileOnly` and does **not** publish Spring or springdoc as transitive dependencies.
@@ -394,6 +394,33 @@ val confirmPassword: String?
 // CreateUserRequest_.EMAIL         → wire spelling for the JSON body
 ```
 
+### Model attributes
+
+`@ModelAttribute` DTOs are validated like any other `@Validate` input. So are unannotated parameters whose type
+is a concrete `@Validatable` class, because Spring binds them the same way.
+
+```kotlin
+@Validatable
+data class UserFilter(
+    @Required @Size(min = 2) val name: String?,
+    @BindParam("min_age") @Min("18") val minAge: Int?,
+)
+
+@Validate
+@GetMapping("/users")
+fun search(@ModelAttribute filter: UserFilter) = service.search(filter)
+```
+
+- Error paths are the Spring binding names (`name`, `min_age`, `address.city`), **not** Jackson names.
+  The DTO's `Type_` constants still hold Jackson names.
+- A parameter with another annotation (for example a custom `@CurrentUser`) is left to its resolver. Only
+  `@Valid`, `@Validated`, `@ParameterObject` and `@Parameter` keep it implicit.
+- Query input names must be unique across one handler's `@RequestParam`s and model attributes, or startup fails.
+- A map binds as `meta[key]=value`. OpenAPI shows a map of simple values as one `deepObject` parameter.
+- Declare properties nullable and use `@Required`. A missing value for a non-null property stops in Spring's
+  binder, which reports only the first one.
+- As for bodies, `@JsonIgnore` properties are not validated, although Spring still binds them.
+
 ### Polymorphism
 
 For sealed / abstract / interface roots, declare a **scalar** discriminator and
@@ -422,13 +449,16 @@ KSP / IDE require:
 
 Jackson (or any other serializer) is **not** read for subtype discovery — declare them here.
 
+The parent also gets a `Type_` object (`Contact_.KIND`) with path constants for its own properties.
+
 Same-module nested types must be `@Validatable` or `@NoCascade`. Unmarked cascade is a
 build error. Cross-module unmarked cascade warns by default; see
 [`validata.strictCrossModuleCascade`](#ksp-arguments).
 
 ### Jackson names
 
-`@JsonProperty` / `@JsonIgnore` set **external** names (JSON / error paths).
+`@JsonProperty` / `@JsonIgnore` set **external** names (JSON / error paths). `@JsonIgnore` on any accessor
+skips the property, unless another accessor has `@JsonProperty` (read-only / write-only properties).
 `@PropertyRef` strings always use the **declared** Kotlin name.
 
 ---
@@ -1977,7 +2007,7 @@ and still appear under `x-validata-constraints` (without native number facets).
 
 ## IntelliJ plugin
 
-**Plugin id:** `io.ghaylan.validata`. IDE / Platform / plugin JDK pins: see the version table
+**Plugin id:** `io.ghaylansaada.validata`. IDE / Platform / plugin JDK pins: see the version table
 at the top of this README. Bundled Java + Kotlin plugins required.
 
 This is an **IDE plugin**, not an `implementation(...)` dependency. Your app builds and runs
@@ -2338,6 +2368,18 @@ Copy `OddYears` / `SampleFloor` from that module.
 
 ---
 
+## Building this repository
+
+Modules depend on each other through Maven Local, so a fresh clone or a version bump needs one command before
+anything else (including the first IDE sync):
+
+```bash
+./gradlew bootstrapMavenLocal
+./gradlew test
+```
+
+---
+
 ## Artifacts
 
 Published libraries and tooling around the same compile-time → runtime pipeline:
@@ -2349,7 +2391,7 @@ Published libraries and tooling around the same compile-time → runtime pipelin
 | [validata-core](validata-core/README.md)             | `io.github.ghaylansaada:validata-core`      | 38 built-ins, validators, `ValidatorEngine` — no Spring                 |
 | [validata](validata/README.md)                       | `io.github.ghaylansaada:validata`           | Boot WebMVC host + config-property validation + binding translation     |
 | [validata-openapi](validata-openapi/README.md)       | `io.github.ghaylansaada:validata-openapi`   | Optional springdoc overlay from the same IR (depends on core, not host) |
-| [validata-intellij](validata-intellij/README.md)     | Plugin `io.ghaylan.validata`                | Optional IDE plugin ZIP — not on the app classpath                      |
+| [validata-intellij](validata-intellij/README.md)     | Plugin `io.ghaylansaada.validata`           | Optional IDE plugin ZIP — not on the app classpath                      |
 | [validata-samples](validata-samples/README.md)       | *(unpublished)*                             | Runnable acceptance app — copy patterns, not a dependency               |
 | [validata-benchmarks](validata-benchmarks/README.md) | *(unpublished)*                             | In-memory JMH vs Hibernate Validator with parity gates                  |
 
@@ -2416,7 +2458,7 @@ Honest boundaries so you can decide if Validata fits before you adopt it:
 | Area             | Limitation                                                                                                                                                                                                                                                                                              |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Language         | **Kotlin only.** Annotations, KSP processing, and the engine target Kotlin source. There is no Java annotation / APT surface.                                                                                                                                                                           |
-| Minimum versions | Libraries require **JDK 21** and **Kotlin 2.4.x** with a matching **KSP 2.x** pairing. The Spring host is built against **Spring Boot 4.x** (compileOnly — you pin the runtime). The IntelliJ plugin requires **IDEA 2025.3+** (`sinceBuild` 253). Exact pins: version table at the top of this README. |
+| Minimum versions | Libraries require **JDK 21** and **Kotlin 2.4.0 or later** with a matching **KSP 2.x** pairing. The Spring host is built against **Spring Boot 4.x** (compileOnly — you pin the runtime). The IntelliJ plugin requires **IDEA 2026.3+** (`sinceBuild` 263). Exact pins: version table at the top of this README. |
 | Bean Validation  | Not a Jakarta BV provider. `jakarta.validation` / Hibernate Validator annotations are **not** executed. Migrate annotations deliberately — or run both stacks only if you understand the overlap.                                                                                                       |
 | HTTP stack       | Spring **WebMVC** (servlet) host only. WebFlux / reactive is out of scope for v1.                                                                                                                                                                                                                       |
 | Code generation  | KSP is **required** on every module that declares `@Validatable`, `@Validate`, or a custom `@Constraint`. Missing schemas fail closed; there is no reflective fallback.                                                                                                                                 |
@@ -2426,6 +2468,8 @@ Honest boundaries so you can decide if Validata fits before you adopt it:
 | Polymorphism     | Subtypes must be declared on `@Validatable` — Jackson annotations are **not** read for discovery.                                                                                                                                                                                                       |
 | OpenAPI          | Docs overlay is optional and concurrent `/v3/api-docs` generation is **not** supported. OR composition does not emit OAS `oneOf`.                                                                                                                                                                       |
 | IntelliJ plugin  | Optional DX. CI and non-IntelliJ editors rely on KSP alone. Marketplace packaging beyond `sinceBuild` is not a SemVer guarantee.                                                                                                                                                                        |
+| File uploads     | `MultipartFile` properties of a `@ModelAttribute` are not supported: their validation is untested and OpenAPI lists fields as query parameters.                                                                                                                                        |
+| Model attributes | Must be concrete classes (no sealed / abstract / interface types). A missing non-null property inside a list or map, or in a type used at several places, keeps Spring's own `400`.                                                                                                     |
 | Engine thread    | Validation runs on the calling thread (servlet request thread in the host). There is no cooperative cancel — tighten `validata.limits` for hostile payloads.                                                                                                                                            |
 
 See also [Out of scope](#out-of-scope-not-a-semver-break-if-absent) under [Stability and SemVer](#stability-and-semver).

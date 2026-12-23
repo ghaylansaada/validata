@@ -265,14 +265,15 @@ controller class** (`ValidateHandlerDiscovery`).
 | `MissingPathVariableException`                       | `@Required` on the path variable     | `VALUE_MISSING`                                                                                        | `PATH`                                                                                          |
 | `MissingRequestHeaderException`                      | `@Required` on the header            | `VALUE_MISSING`                                                                                        | `HEADER`                                                                                        |
 | `MethodArgumentTypeMismatchException`                | `@Required` on path / query / header | `VALUE_TYPE_MISMATCH`                                                                                  | matching section                                                                                |
+| `MethodArgumentNotValidException` (binding failure)  | `@Validate` on method **or** class, `@Validatable` model attribute | `VALUE_TYPE_MISMATCH` / `VALUE_MISSING` | `QUERY` |
 | `HandlerMethodValidationException`                   | `@Validate` on method **or** class   | `VALUE_INVALID`                                                                                        | derived from `@RequestBody` / `@RequestParam` / `@PathVariable` / `@RequestHeader` when present |
 | `HttpMessageNotReadableException` (Jackson databind) | `@Validate` on method **or** class   | `VALUE_MISSING` (null / missing creator property) / `PROPERTY_UNKNOWN` / `VALUE_TYPE_MISMATCH` | `BODY`                                                                                          |
 | `MethodArgumentNotValidException`                    | `@Validate` on the **parameter**     | field messages; `constraint` as `List<String>?`                                                        | `BODY` when `@RequestBody`                                                                      |
 
 Notes:
 
-- Validata’s `@Validate` targets `FUNCTION` and `CLASS` only, so the `MethodArgumentNotValidException` branch does not
-  fire for that annotation as shipped. Engine validation covers `@RequestBody` DTOs; keep the branch for a
+- Validata’s `@Validate` targets `FUNCTION` and `CLASS` only, so the parameter-marker `MethodArgumentNotValidException`
+  row does not fire for that annotation as shipped. Engine validation covers `@RequestBody` DTOs; keep the branch for a
   parameter-targeted marker if you add one.
 - Kotlin **nullable** request params are often treated as optional by Spring: omission may reach the engine as `null`
   (`VALUE_MISSING` from `@Required`) instead of `MissingServletRequestParameterException`. Use a non-null parameter type

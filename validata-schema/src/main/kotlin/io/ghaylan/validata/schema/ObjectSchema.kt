@@ -76,6 +76,17 @@ class ObjectSchema(
 	}
 	
 	/**
+	 * Lazily built index of [properties] by [PropertySpec.alias]; properties without one are absent.
+	 */
+	val byAlias: Map<String, PropertySpec> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+		buildMap {
+			for (property in this@ObjectSchema.properties) {
+				property.alias?.let { put(it, property) }
+			}
+		}
+	}
+	
+	/**
 	 * Compact diagnostic: type name plus property and subtype counts.
 	 *
 	 * No side effects.

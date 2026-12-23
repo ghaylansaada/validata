@@ -15,6 +15,8 @@
  */
 package io.ghaylan.validata.processor.analyze
 
+import com.google.devtools.ksp.symbol.KSAnnotation
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import io.ghaylan.validata.processor.compat.AnnotationFqcn
 import io.ghaylan.validata.processor.fqns.AnnotationAttrs
@@ -58,21 +60,52 @@ internal object ExternalPropertyNames {
 	 * Side effects: none.
 	 */
 	fun jsonPropertyValue(property: KSPropertyDeclaration): String? {
-		val sources = buildList {
-			addAll(property.annotations)
-			property.getter?.annotations?.let { addAll(it) }
-			property.findOverridee()?.let { overridee ->
-				addAll(overridee.annotations)
-				overridee.getter?.annotations?.let { addAll(it) }
-			}
-		}
-		val jsonProp = sources.firstOrNull {
+		val jsonProp = readAnnotations(property).firstOrNull {
 			AnnotationFqcn.isA(it, ProcessorFqns.JSON_PROPERTY)
 		} ?: return null
-		return jsonProp.arguments
+		return jsonValue(jsonProp) as? String
+	}
+
+	/**
+	 * Whether Jackson drops [property] entirely: `@JsonIgnore` on any accessor, unless another accessor
+	 * carries `@JsonProperty` (the read-only / write-only idiom, where the property still exists).
+	 *
+	 * Side effects: none.
+	 */
+	fun isIgnored(property: KSPropertyDeclaration): Boolean {
+		val annotations = readAnnotations(property) +
+				property.setter?.annotations?.toList().orEmpty() +
+				constructorAnnotations(property)
+		val ignored = annotations.any {
+			AnnotationFqcn.isA(it, ProcessorFqns.JSON_IGNORE) && jsonValue(it) != false
+		}
+		return ignored && annotations.none { AnnotationFqcn.isA(it, ProcessorFqns.JSON_PROPERTY) }
+	}
+
+	/** Annotations of [property], its getter, and the property it overrides. */
+	private fun readAnnotations(property: KSPropertyDeclaration): List<KSAnnotation> = buildList {
+		addAll(property.annotations)
+		property.getter?.annotations?.let { addAll(it) }
+		property.findOverridee()?.let { overridee ->
+			addAll(overridee.annotations)
+			overridee.getter?.annotations?.let { addAll(it) }
+		}
+	}
+
+	/** Annotations that stayed on the primary-constructor parameter declaring [property]. */
+	private fun constructorAnnotations(property: KSPropertyDeclaration): List<KSAnnotation> =
+		(property.parentDeclaration as? KSClassDeclaration)
+			?.primaryConstructor
+			?.parameters
+			?.firstOrNull { it.name?.asString() == property.simpleName.asString() }
+			?.annotations
+			?.toList()
+			.orEmpty()
+
+	private fun jsonValue(annotation: KSAnnotation): Any? =
+		annotation.arguments
 			.firstOrNull {
 				it.name?.asString() == AnnotationAttrs.Jackson.VALUE || it.name == null
 			}
-			?.value as? String
-	}
+			?.value
 }

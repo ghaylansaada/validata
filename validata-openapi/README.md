@@ -299,6 +299,12 @@ When several constraints enrich the same schema:
 
 Empty constraint groups or empty active groups → constraint is treated as active.
 
+### Model attributes
+
+A `@ModelAttribute` argument is listed as the query parameters Spring binds (`name`, `min_age`, `address.city`,
+`items[0].sku`), not as one object. A map of simple values is one `deepObject` parameter (`meta[key]=value`);
+maps of objects are not listed. File uploads are not supported.
+
 ### Property names
 
 OpenAPI property keys follow Validata `PropertySpec.externalName` (Jackson `@JsonProperty` /

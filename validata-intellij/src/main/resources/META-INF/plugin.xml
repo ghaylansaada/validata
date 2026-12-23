@@ -31,6 +31,9 @@
         <annotator
                 language="kotlin"
                 implementationClass="io.ghaylan.validata.intellij.editor.annotator.ApiErrorCatalogAnnotator"/>
+        <annotator
+                language="kotlin"
+                implementationClass="io.ghaylan.validata.intellij.editor.annotator.ModelAttributeAnnotator"/>
         <multiHostInjector
                 implementation="io.ghaylan.validata.intellij.editor.inject.ConstraintRegexLanguageInjector"/>
         <completion.contributor

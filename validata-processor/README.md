@@ -220,6 +220,7 @@ Metadata class FQCN is always the convention
 | `io.ghaylan.validata.schema.Validate`                                                                | Handler / class-level endpoint schema root                                   |
 | Spring `@RequestBody` / `@RequestParam` / `@RequestHeader` / `@PathVariable`                              | Transport slot classification                                                |
 | Spring `@RequestMapping`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@PatchMapping` | When expanding class-level `@Validate`, only mapped members become endpoints |
+| Spring `@ModelAttribute`, or an unannotated concrete `@Validatable` parameter                             | Query slot; DTO properties are flattened into the query section              |
 | `io.ghaylan.validata.groups.OnDefault`                                                                    | Default validation group when `@Validate(groups=…)` is omitted               |
 
 Method-level `@Validate` wins over class-level. Synthetic `$default` bridges are skipped.
@@ -270,7 +271,8 @@ For each annotated concrete type:
 | Aggregator       | `ObjectSchemasModule` implementing `ObjectSchemaModule`                                                                              |
 | SPI resource     | `META-INF/services/io.ghaylan.validata.schema.spi.ObjectSchemaModule`                                                                |
 
-**Polymorphic roots** (sealed interface / abstract / sealed non-class): properties are empty;
+**Polymorphic roots** (sealed interface / abstract / sealed non-class): schema properties are empty (their
+`Type_` object still lists the parent's own paths);
 `subtypes` carries concrete leaf FQCNs. Rules enforced at compile time:
 
 1. Non-blank `discriminator` must name a **scalar** property on the annotated type

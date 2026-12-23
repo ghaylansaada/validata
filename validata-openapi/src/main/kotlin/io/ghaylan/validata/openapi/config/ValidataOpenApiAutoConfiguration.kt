@@ -31,6 +31,7 @@ import org.springdoc.core.customizers.OperationCustomizer
 import org.springdoc.core.customizers.SpringDocCustomizers
 import org.springdoc.core.discoverer.SpringDocParameterNameDiscoverer
 import org.springdoc.core.extractor.MethodParameterPojoExtractor
+import org.springdoc.core.properties.SpringDocConfigProperties
 import org.springdoc.core.service.GenericParameterService
 import org.springdoc.core.service.RequestBodyService
 import org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration
@@ -97,6 +98,7 @@ class ValidataOpenApiAutoConfiguration {
 	 *
 	 * @param registry optional Validata registry from the host app
 	 * @param errorDocPublishers all [ErrorDocPublisher] beans (ordered)
+	 * @param springDocProperties springdoc settings, for the OpenAPI version
 	 * @return operation customizer bean
 	 */
 	@Bean
@@ -104,9 +106,11 @@ class ValidataOpenApiAutoConfiguration {
 	fun validataOperationCustomizer(
 		registry: ObjectProvider<ValidationRegistry>,
 		errorDocPublishers: ObjectProvider<ErrorDocPublisher>,
+		springDocProperties: ObjectProvider<SpringDocConfigProperties>,
 	): OperationCustomizer = ValidataOperationCustomizer(
 		registry = registry.ifAvailable,
-		errorDocPublishers = errorDocPublishers.orderedStream().toList())
+		errorDocPublishers = errorDocPublishers.orderedStream().toList(),
+		openapi31 = springDocProperties.ifAvailable?.isOpenapi31 ?: true)
 	
 	/**
 	 * Overlays Validata IR constraints onto springdoc DTO schemas.

@@ -25,6 +25,8 @@ import com.google.devtools.ksp.symbol.Modifier
 import io.ghaylan.validata.processor.compat.AnnotationFqcn
 import io.ghaylan.validata.processor.compat.has
 import io.ghaylan.validata.processor.fqns.ProcessorFqns
+import io.ghaylan.validata.processor.model.DynamicShapeModel
+import io.ghaylan.validata.processor.model.ObjectRefShapeModel
 import io.ghaylan.validata.processor.model.PropertyModel
 import io.ghaylan.validata.processor.model.SchemaModel
 import io.ghaylan.validata.processor.model.ShapeModel
@@ -37,7 +39,7 @@ import io.ghaylan.validata.processor.naming.JacksonPropertyNaming
  * | Kind | Result |
  * |---|---|
  * | Ordinary data/class | [SchemaModel.properties] filled; [SchemaModel.subtypeQualifiedNames] empty |
- * | Interface / abstract / sealed root | properties empty; subtypes listed for runtime dispatch |
+ * | Interface / abstract / sealed root | properties empty; subtypes listed for runtime dispatch; [SchemaModel.pathProperties] filled |
  *
  * ## Naming & readers
  * - [PropertyModel.declaredName] — Kotlin property name (cross-field refs)
@@ -123,11 +125,47 @@ internal class SchemaModelBuilder(
 				qualifiedName = qName,
 				properties = properties,
 				isPolymorphicRoot = polymorphic,
-				subtypeQualifiedNames = subtypes)
+				subtypeQualifiedNames = subtypes,
+				pathProperties = if (polymorphic) buildPathProperties(clazz) else properties)
 		} finally {
 			visiting.remove(qName)
 		}
 	}
+
+	/**
+	 * Name-only models for the `Type_` constants of a polymorphic root.
+	 *
+	 * Skips constraint and cascade analysis on purpose: subtypes own validation, so the parent must
+	 * not raise diagnostics of its own.
+	 *
+	 * @param owner polymorphic `@Validatable` root
+	 * @return one entry per non-`@JsonIgnore` property; class-typed ones can expand to nested constants
+	 */
+	private fun buildPathProperties(owner: KSClassDeclaration): List<PropertyModel> =
+		owner.getAllProperties()
+			.filterNot(ExternalPropertyNames::isIgnored)
+			.map { property ->
+				val typeName = (property.type.resolve().declaration as? KSClassDeclaration)
+					?.qualifiedName
+					?.asString()
+				PropertyModel(
+					declaredName = property.simpleName.asString(),
+					externalName = ExternalPropertyNames.resolve(property, jacksonNaming),
+					readerExpr = "",
+					shape = if (typeName == null || isNoCascade(property)) {
+						DynamicShapeModel()
+					} else {
+						ObjectRefShapeModel(typeName)
+					},
+					constraints = emptyList(),
+					noCascade = isNoCascade(property),
+				)
+			}
+			.toList()
+
+	private fun isNoCascade(property: KSPropertyDeclaration): Boolean =
+		property.has(ProcessorFqns.NO_CASCADE) ||
+			property.findOverridee()?.has(ProcessorFqns.NO_CASCADE) == true
 
 	/**
 	 * Builds one [PropertyModel], or returns `null` when the property is `@JsonIgnore`.
@@ -152,15 +190,9 @@ internal class SchemaModelBuilder(
 		val name = property.simpleName.asString()
 
 		// Jackson: omit from schema entirely (binding + validation).
-		if (property.annotations.any {
-				it.shortName.asString() == "JsonIgnore" &&
-					AnnotationFqcn.isA(it, ProcessorFqns.JSON_IGNORE)
-			}) {
-			return null
-		}
+		if (ExternalPropertyNames.isIgnored(property)) return null
 
-		val noCascade = property.has(ProcessorFqns.NO_CASCADE) ||
-			property.findOverridee()?.has(ProcessorFqns.NO_CASCADE) == true
+		val noCascade = isNoCascade(property)
 		val propertyType = property.type.resolve()
 		val propConstraints = constraints.resolveConstraints(owner, property, propertyType)
 		val shape = shapes.buildShape(
@@ -183,6 +215,7 @@ internal class SchemaModelBuilder(
 		return PropertyModel(
 			declaredName = name,
 			externalName = ExternalPropertyNames.resolve(property, jacksonNaming),
+			bindingName = bindingName(owner, name),
 			// Cast in the lambda: generated ValueReader receives Any? at runtime.
 			readerExpr = "{ (it as $ownerQ).$name }",
 			shape = shape,
@@ -191,6 +224,20 @@ internal class SchemaModelBuilder(
 			errorDocs = errorDocs.parseMemberErrorDocs(property),
 		)
 	}
+
+	/**
+	 * `@BindParam` value on the primary-constructor parameter behind [propertyName], used by Spring
+	 * data binding (`@ModelAttribute`) instead of the property name.
+	 */
+	private fun bindingName(owner: KSClassDeclaration, propertyName: String): String? =
+		owner.primaryConstructor
+			?.parameters
+			?.firstOrNull { it.name?.asString() == propertyName }
+			?.annotations
+			?.firstOrNull { AnnotationFqcn.isA(it, ProcessorFqns.BIND_PARAM) }
+			?.arguments
+			?.firstOrNull()
+			?.value as? String
 
 	/**
 	 * Collects concrete subtype FQCNs and validates `@Validatable` polymorphism metadata via

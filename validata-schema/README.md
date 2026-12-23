@@ -191,6 +191,8 @@ GeneratedRequestSchemas.all()
 | `ObjectSchema.selfRef`                           | Lazy `ObjectRefShape` pointing at this schema (publication-safe)                                 |
 | `ObjectSchema.toString`                          | Compact diagnostic: `ObjectSchema(fqcn, props=N, subtypes=M)`                                    |
 | `PropertySpec`                                   | One property: names, shape, `ValueReader`, property constraints, optional `errorDocs`            |
+| `PropertySpec.bindingName` / `alias`             | `@BindParam` name of a model-attribute property; extra spelling accepted by cross-field refs     |
+| `request.ModelAttributeSchemas`                  | Flattens `@ModelAttribute` DTO schemas into an endpoint's query section (called by generated code) |
 | `ValueReader`                                    | `fun interface` — `read(container: Any): Any?` (closed-world cast + access; not generic)         |
 
 `declaredName` is the source / `@PropertyRef` spelling. `externalName` is the wire /

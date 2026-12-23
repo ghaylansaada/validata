@@ -35,6 +35,6 @@ class PluginLoadTest: BasePlatformTestCase() {
 	fun testPluginIsLoaded() {
 		val plugin = PluginManagerCore.getPlugin(PluginId.getId(PluginConstants.PLUGIN_ID))
 		assertNotNull("Expected plugin ${PluginConstants.PLUGIN_ID} to be present on the classpath", plugin)
-		assertTrue(plugin!!.isEnabled)
+		assertFalse(PluginManagerCore.isDisabled(plugin!!.pluginId))
 	}
 }

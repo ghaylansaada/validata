@@ -114,7 +114,7 @@ internal class PropertyReferenceVerifier(
 		)
 		val lookup = endpoint.flatParameterLookup()
 		for (parameter in endpoint.parameters) {
-			if (parameter.kind == EndpointArgumentKind.BODY) continue
+			if (parameter.kind == EndpointArgumentKind.BODY || parameter.isModelAttribute) continue
 			endpointRefChecks.verifyEndpointConstraints(
 				endpoint = endpoint,
 				declaredName = parameter.declaredName,

@@ -50,4 +50,12 @@ internal data class EndpointParameterModel(
 	val bodyIsCollection: Boolean = false,
 	val bodyElementTypeQualifiedName: String? = null,
 	val errorDocs: List<SchemaErrorDocModel> = emptyList(),
-)
+	/**
+	 * DTO FQCN when the parameter is a model attribute. Such a parameter has kind `QUERY`, and its
+	 * [resolvedName] is only the argument-slot key; the DTO's properties are the actual query inputs.
+	 */
+	val modelTypeQualifiedName: String? = null,
+) {
+	
+	val isModelAttribute: Boolean get() = modelTypeQualifiedName != null
+}

@@ -38,7 +38,7 @@ internal object EndpointPathConstantsCodeWriter {
 	 * Whether [model] has at least one flat transport parameter to emit.
 	 */
 	fun shouldWrite(model: EndpointModel): Boolean =
-		model.parameters.any { it.kind.isFlatTransport() }
+		model.parameters.any { it.kind.isFlatTransport() && !it.isModelAttribute }
 
 	/** File / object simple name: `UserController_lookup_1988a7ee_`. */
 	fun fileName(model: EndpointModel): String =
@@ -59,7 +59,7 @@ internal object EndpointPathConstantsCodeWriter {
 		packageName: String,
 		model: EndpointModel,
 	): String? {
-		val flat = model.parameters.filter { it.kind.isFlatTransport() }
+		val flat = model.parameters.filter { it.kind.isFlatTransport() && !it.isModelAttribute }
 		if (flat.isEmpty()) return null
 
 		val b = KotlinSourceBuilder(packageName)

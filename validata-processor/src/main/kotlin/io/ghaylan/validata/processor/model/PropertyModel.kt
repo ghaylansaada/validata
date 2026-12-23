@@ -53,5 +53,7 @@ internal data class PropertyModel(
 	val shape: ShapeModel,
 	val constraints: List<ConstraintModel>,
 	val noCascade: Boolean,
-	val errorDocs: List<SchemaErrorDocModel> = emptyList()
+	val errorDocs: List<SchemaErrorDocModel> = emptyList(),
+	/** `@BindParam` name for `@ModelAttribute` binding, or `null` when the property name is used. */
+	val bindingName: String? = null
 )

@@ -62,7 +62,7 @@ internal data class EndpointModel(
 	fun flatParameterLookup(): NamedShapeLookup {
 		val byName = HashMap<String, ShapeModel>()
 		for (parameter in parameters) {
-			if (parameter.kind == EndpointArgumentKind.BODY) continue
+			if (parameter.kind == EndpointArgumentKind.BODY || parameter.isModelAttribute) continue
 			byName[parameter.declaredName] = parameter.shape
 			byName[parameter.resolvedName] = parameter.shape
 		}
