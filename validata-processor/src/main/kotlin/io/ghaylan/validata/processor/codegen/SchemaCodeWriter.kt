@@ -241,6 +241,9 @@ internal object SchemaCodeWriter {
 				indented {
 					line("declaredName = \"${KotlinStringLiteral.escape(prop.declaredName)}\",")
 					line("externalName = \"${KotlinStringLiteral.escape(prop.externalName)}\",")
+					prop.bindingName?.let {
+						line("bindingName = \"${KotlinStringLiteral.escape(it)}\",")
+					}
 					line("shape = ${renderShape(prop.shape, schemasByQualifiedName, imports)},")
 					line("read = ${imports.shortenExpression(prop.readerExpr)},")
 					line("constraints = ${ConstraintSourceRenderer.renderConstraints(prop.constraints, imports)},")

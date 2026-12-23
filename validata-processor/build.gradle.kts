@@ -23,6 +23,9 @@ dependencies {
 	// --- Test: Spring Web annotation FQCNs on the processor test classpath ---
 	testImplementation(platform(libs.spring.boot.dependencies))
 	testImplementation(libs.spring.web)
+	testImplementation(libs.spring.context)
+	testImplementation(libs.jakarta.validation.api)
+	testImplementation(libs.springdoc.openapi.starter.webmvc.ui)
 
 	// --- Test ---
 	testImplementation(libs.assertj.core)

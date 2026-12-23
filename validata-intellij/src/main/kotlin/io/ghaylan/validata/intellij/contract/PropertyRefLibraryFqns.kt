@@ -109,6 +109,11 @@ internal object PropertyRefLibraryFqns {
 	const val VALIDATABLE: String = "io.ghaylan.validata.schema.Validatable"
 	
 	/**
+	 * FQCN of `@Validate` — marks a handler (or controller) whose inputs are validated.
+	 */
+	const val VALIDATE: String = "io.ghaylan.validata.schema.Validate"
+	
+	/**
 	 * FQCN of `@RequiredWhen` — conditional presence constraint
 	 * (`io.ghaylan.validata.constraint.annotation.RequiredWhen`). Used so IDE literal checks
 	 * match the real library annotation, not an unrelated short name.

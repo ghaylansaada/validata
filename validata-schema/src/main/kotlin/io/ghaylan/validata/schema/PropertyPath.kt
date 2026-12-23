@@ -71,10 +71,10 @@ object PropertyPath {
 	 *
 	 * @param schema owner schema
 	 * @param name segment spelling (Kotlin name or `@JsonProperty` wire name)
-	 * @return matching [PropertySpec], or `null` when neither index contains [name]
+	 * @return matching [PropertySpec], or `null` when no index (declared, external, alias) contains [name]
 	 */
 	fun findProperty(schema: ObjectSchema, name: String): PropertySpec? =
-		schema.byDeclaredName[name] ?: schema.byExternalName[name]
+		schema.byDeclaredName[name] ?: schema.byExternalName[name] ?: schema.byAlias[name]
 
 	/**
 	 * Reads a nested property value from [rootInstance] via [rootSchema], stepping only through object-ref segments.

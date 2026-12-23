@@ -58,6 +58,44 @@ class SchemaExtrasProcessorTest {
 	}
 	
 	@Test
+	@DisplayName("@JsonIgnore on any accessor omits the property, unless another one has @JsonProperty")
+	fun jsonIgnoreOnAccessors_followsJackson() {
+		val result = KspCompileSupport.compile(
+			"""
+			package sample
+
+			import com.fasterxml.jackson.annotation.JsonIgnore
+			import com.fasterxml.jackson.annotation.JsonProperty
+			import io.ghaylan.validata.schema.Validatable
+
+			@Validatable
+			data class AccountDto(
+				val name: String?,
+				@get:JsonIgnore
+				val hiddenByGetter: String?,
+				@set:JsonIgnore
+				var hiddenBySetter: String?,
+				@get:JsonIgnore
+				@set:JsonProperty
+				var writeOnly: String?,
+				@param:JsonProperty
+				@get:JsonIgnore
+				val constructorOnly: String?,
+				@get:JsonIgnore(false)
+				val disabled: String?,
+			)
+			""".trimIndent(),
+		)
+		assertThat(result.exitCode).withFailMessage { result.messages }
+			.isEqualTo(KotlinCompilation.ExitCode.OK)
+		val src = KspCompileSupport.generatedSources(result)
+			.first { it.name.contains("AccountDtoSchema") }
+			.readText()
+		assertThat(src).contains("\"name\"", "\"writeOnly\"", "\"constructorOnly\"", "\"disabled\"")
+		assertThat(src).doesNotContain("hiddenByGetter", "hiddenBySetter")
+	}
+	
+	@Test
 	@DisplayName("non-scalar discriminator property fails KSP")
 	fun discriminatorNonScalarType_failsKsp() {
 		val result = KspCompileSupport.compile(

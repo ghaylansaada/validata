@@ -20,6 +20,7 @@ import io.ghaylan.validata.constraint.annotation.Required
 import io.ghaylan.validata.model.ConstraintError
 import io.ghaylan.validata.model.ConstraintErrorCode
 import io.ghaylan.validata.model.ErrorLocation
+import io.ghaylan.validata.schema.Validatable
 import io.ghaylan.validata.schema.Validate
 import java.lang.reflect.Method
 import org.springframework.core.MethodParameter
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
@@ -45,7 +47,8 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException
 /**
  * Maps Spring MVC / Jackson request failures into [ConstraintViolationException].
  *
- * Only translates exceptions tied to Validata markers ([Required], [Validate]).
+ * Only translates exceptions tied to Validata markers ([Required], [Validate], and [Validatable]
+ * for model-attribute binding).
  * Class- and method-level `@Validate` detection matches [ValidateHandlerDiscovery].*
  * 
  * @author Ghaylan Saada
@@ -70,7 +73,7 @@ class ValidataExceptionTranslator {
 			is MissingPathVariableException -> translate(ex)
 			is MissingRequestHeaderException -> translate(ex)
 			is MethodArgumentTypeMismatchException -> translate(ex)
-			is MethodArgumentNotValidException -> translate(ex)
+			is MethodArgumentNotValidException -> translate(ex, handler)
 			is HandlerMethodValidationException -> translate(ex, handler)
 			is HttpMessageNotReadableException -> translate(ex, handler)
 			else -> null
@@ -132,11 +135,16 @@ class ValidataExceptionTranslator {
 	}
 	
 	/**
-	 * Maps `@RequestBody` bean validation failures when the parameter carries [Validate].	 
+	 * Maps model-attribute binding failures when the handler carries [Validate], and other bean
+	 * validation failures when the parameter itself carries [Validate].
 	 */
 	private fun translate(
-		ex: MethodArgumentNotValidException
+		ex: MethodArgumentNotValidException,
+		handler: HandlerMethod?,
 	): List<ConstraintError<*>>? {
+		if (isValidatableModelAttribute(ex.parameter) && isValidataMarked(handler, ex.parameter.method)) {
+			return toBindingErrors(ex)
+		}
 		if (!ex.parameter.hasAnnotation<Validate>()) return null
 		
 		val location = when {
@@ -155,6 +163,45 @@ class ValidataExceptionTranslator {
 				message = fieldError.defaultMessage,
 				metadata = fieldError.code?.let(::listOf),
 			)
+		}
+	}
+	
+	private fun isValidatableModelAttribute(parameter: MethodParameter): Boolean =
+		!parameter.hasAnnotation<RequestBody>() &&
+			!parameter.hasAnnotation<RequestPart>() &&
+			parameter.parameterType.isAnnotationPresent(Validatable::class.java)
+	
+	/**
+	 * Values Spring could not bind into the DTO. These stop the request before Validata runs.
+	 *
+	 * A rejected `null` field means a primitive property had no request parameter. A non-null
+	 * reference property (e.g. `String`) instead surfaces as one object-level error from the Kotlin
+	 * constructor; [ConstructorBindingPath] maps it back to a property path.
+	 */
+	private fun toBindingErrors(ex: MethodArgumentNotValidException): List<ConstraintError<*>> {
+		val rejected = ex.bindingResult.fieldErrors
+			.filter { it.isBindingFailure }
+			.map {
+				val code = if (it.rejectedValue == null) {
+					ConstraintErrorCode.VALUE_MISSING
+				}
+				else {
+					ConstraintErrorCode.VALUE_TYPE_MISMATCH
+				}
+				it.field to code
+			}
+		
+		val absent = ex.bindingResult.globalErrors
+			.mapNotNull { it.defaultMessage }
+			.mapNotNull { ConstructorBindingPath.resolve(ex.parameter.parameterType, it) }
+			.map { it to ConstraintErrorCode.VALUE_MISSING }
+		
+		return (rejected + absent).map { (path, code) ->
+			ConstraintError(
+				path = path,
+				location = ErrorLocation.QUERY,
+				code = code,
+				message = code.message)
 		}
 	}
 	

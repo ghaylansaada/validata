@@ -66,7 +66,7 @@ internal object EndpointSchemaCodeWriter {
 			line("return EndpointSchema(")
 			indented {
 				line("id = \"${escape(model.identifier)}\",")
-				writeSection("queryParams", model.parameters.filter { it.kind == EndpointArgumentKind.QUERY }, imports)
+				writeQuerySection(model, imports)
 				writeSection("headers", model.parameters.filter { it.kind == EndpointArgumentKind.HEADER }, imports)
 				writeSection("pathVariables", model.parameters.filter { it.kind == EndpointArgumentKind.PATH }, imports)
 				writeBody(model, imports)
@@ -87,15 +87,18 @@ internal object EndpointSchemaCodeWriter {
 	) {
 		val params = model.parameters
 		val transportParams = params.filter {
-			it.kind == EndpointArgumentKind.QUERY || it.kind == EndpointArgumentKind.HEADER || it.kind == EndpointArgumentKind.PATH
+			!it.isModelAttribute &&
+				(it.kind == EndpointArgumentKind.QUERY || it.kind == EndpointArgumentKind.HEADER || it.kind == EndpointArgumentKind.PATH)
 		}
+		val hasModelAttributes = params.any { it.isModelAttribute }
+		if (hasModelAttributes) b.addImport(CodegenFqns.MODEL_ATTRIBUTE_SCHEMAS)
 		val body = params.firstOrNull { it.kind == EndpointArgumentKind.BODY }
 		val needsPropertySpec = transportParams.isNotEmpty() || body?.bodyIsCollection == true
 		if (needsPropertySpec) b.addImport(CodegenFqns.PROPERTY_SPEC)
 		if (params.any { it.errorDocs.isNotEmpty() }) {
 			b.addImport(CodegenFqns.SCHEMA_ERROR_DOC)
 		}
-		val needsLookup = body != null || transportParams.any { shapeNeedsLookup(it.shape) }
+		val needsLookup = body != null || hasModelAttributes || transportParams.any { shapeNeedsLookup(it.shape) }
 		if (needsLookup) b.addImport(CodegenFqns.GENERATED_SCHEMA_LOOKUP)
 		val allConstraints = collectConstraints(params)
 		if (ConstraintSourceRenderer.usesCompiledConstraints(allConstraints)) {
@@ -226,6 +229,33 @@ internal object EndpointSchemaCodeWriter {
 			}
 		}
 		return b.build("module aggregator (${models.size} endpoint(s))")
+	}
+	
+	private fun KotlinSourceBuilder.writeQuerySection(
+		model: EndpointModel,
+		imports: ImportScope,
+	) {
+		val (attributes, params) = model.parameters
+			.filter { it.kind == EndpointArgumentKind.QUERY }
+			.partition { it.isModelAttribute }
+		if (attributes.isEmpty()) {
+			writeSection("queryParams", params, imports)
+			return
+		}
+		line("queryParams = ModelAttributeSchemas.queryParams(")
+		indented {
+			line("endpointId = \"${escape(model.identifier)}\",")
+			writeSection("own", params, imports)
+			line("attributes = listOf(")
+			indented {
+				for (attribute in attributes) {
+					val typeRef = imports.ref(attribute.modelTypeQualifiedName!!)
+					line("\"${escape(attribute.resolvedName)}\" to GeneratedSchemaLookup.requireGeneratedSchema($typeRef::class.java),")
+				}
+			}
+			line("),")
+		}
+		line("),")
 	}
 	
 	private fun KotlinSourceBuilder.writeSection(

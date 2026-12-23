@@ -333,6 +333,27 @@ tasks.register("publishToMavenLocal") {
 }
 
 /**
+ * First publication of a version that Maven Local does not hold yet (clean machine or version bump).
+ *
+ * Gradle resolves sibling coordinates while it builds the task graph, before any publication task can
+ * run, so each module is published by its own nested build, in [publishedModules] order.
+ */
+val bootstrapSteps = publishedModules.map { module ->
+	tasks.register<GradleBuild>("bootstrapMavenLocal-$module") {
+		buildName = "bootstrap-$module"
+		tasks = listOf(":$module:publishToMavenLocal")
+	}
+}
+bootstrapSteps.zipWithNext().forEach { (before, after) ->
+	after.configure { mustRunAfter(before) }
+}
+tasks.register("bootstrapMavenLocal") {
+	group = "publishing"
+	description = "Publish every Validata library module to Maven Local, starting from an empty repository"
+	dependsOn(bootstrapSteps)
+}
+
+/**
  * Publish every library module to the configured remote repository.
  *
  * The Vanniktech Maven Publish plugin is responsible for the actual publishing

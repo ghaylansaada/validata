@@ -18,4 +18,7 @@ include("validata-openapi")
 include("validata-processor")
 include("validata-benchmarks")
 include("validata-samples")
-includeBuild("validata-intellij")
+// The nested builds behind `bootstrapMavenLocal` only publish libraries and cannot include another build.
+if (gradle.parent == null) {
+	includeBuild("validata-intellij")
+}

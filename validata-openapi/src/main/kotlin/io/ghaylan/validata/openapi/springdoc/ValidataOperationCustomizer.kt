@@ -50,7 +50,8 @@ import kotlin.reflect.KClass
  *
  * @property registry Validata registry; when null, customization is a no-op
  * @property mappers OpenAPI override SPI; defaults to [OpenApiConstraintMappers.all]
- * @property errorDocPublishers ordered app publishers (schemas, examples, extensions, …)*
+ * @property errorDocPublishers ordered app publishers (schemas, examples, extensions, …)
+ * @param openapi31 whether springdoc emits OpenAPI 3.1; used to resolve `@ModelAttribute` types
  * 
  * @author Ghaylan Saada
  */
@@ -58,7 +59,10 @@ class ValidataOperationCustomizer(
 	private val registry: ValidationRegistry?,
 	private val mappers: List<OpenApiConstraintMapper> = OpenApiConstraintMappers.all(),
 	private val errorDocPublishers: List<ErrorDocPublisher> = emptyList(),
+	openapi31: Boolean = true,
 ): OperationCustomizer {
+	
+	private val modelAttributes = ModelAttributeParameters(openapi31)
 	
 	/**
 	 * Enriches path/header/query parameters from Validata IR and runs [errorDocPublishers].
@@ -93,6 +97,19 @@ class ValidataOperationCustomizer(
 			section = endpoint.headers,
 			`in` = ParameterIn.HEADER,
 			activeGroups = endpoint.groups)
+		
+		val nestedParameters = modelAttributes.expand(operation, handlerMethod, endpoint)
+		for (nested in nestedParameters) {
+			val wasRequired = nested.parameter.required
+			enrichParameter(
+				operation = operation,
+				`in` = ParameterIn.QUERY,
+				prop = nested.property,
+				activeGroups = endpoint.groups,
+				ownerSchema = nested.owner)
+			// A required field inside an optional object does not make the parameter required.
+			nested.parameter.required = wasRequired
+		}
 		
 		enrichSection(
 			operation = operation,

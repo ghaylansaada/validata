@@ -1,6 +1,7 @@
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
 	kotlin("jvm")
@@ -29,6 +30,7 @@ dependencies {
 		bundledPlugin("com.intellij.java")
 		bundledPlugin("org.jetbrains.kotlin")
 		testFramework(TestFrameworkType.Platform)
+		pluginVerifier()
 	}
 
 	// --- Test ---
@@ -41,10 +43,12 @@ dependencies {
 }
 
 kotlin {
-	jvmToolchain(21)
+	jvmToolchain(25)
 	compilerOptions {
-		jvmTarget.set(JvmTarget.JVM_21)
-		progressiveMode.set(true)
+		jvmTarget.set(JvmTarget.JVM_25)
+		// The plugin runs on the IDE's bundled stdlib (2.4.x in IDEA 2026.3), not the compiler's.
+		// A newer API level emits calls the IDE cannot resolve (NoClassDefFoundError).
+		apiVersion.set(KotlinVersion.KOTLIN_2_4)
 		freeCompilerArgs.add("-Xjsr305=strict")
 	}
 }
@@ -53,7 +57,7 @@ intellijPlatform {
 	pluginConfiguration {
 		id = "io.ghaylansaada.validata"
 		name = "Validata"
-		version = "1.0.2"
+		version = "1.1.0"
 		description = """
 		    Intelligent IntelliJ IDEA support for Validata. Get autocomplete, navigation,
 		    rename refactoring, semantic highlighting, and real-time diagnostics for
@@ -71,6 +75,12 @@ intellijPlatform {
 		}
 	}
 	instrumentCode = false
+	// `verifyPlugin` finds classes and methods the IDE does not have, which compile and tests miss.
+	pluginVerification {
+		ides {
+			current()
+		}
+	}
 }
 
 tasks.withType<Test> {

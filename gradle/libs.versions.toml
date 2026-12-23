@@ -1,10 +1,10 @@
 [versions]
 # Kotlin / build tooling
 kotlin = "2.5.0"
-ksp = "2.3.15"
+ksp = "2.3.16"
 vanniktech-maven-publish = "0.37.0"
 # Spring
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 spring-dependency-management = "1.1.7"
 # Other plugins
 graalvm-native = "1.1.19"
@@ -12,8 +12,8 @@ jmh-plugin = "0.7.4"
 diffplug-spotless = "8.12.0"
 # Libraries
 jsoup = "1.24.1"
-libphonenumber = "9.0.45"
-springdoc = "3.2.1"
+libphonenumber = "9.0.46"
+springdoc = "3.3.0"
 jackson-annotations = "2.23"
 expressly = "6.0.0"
 # Test
@@ -22,13 +22,14 @@ junit4 = "4.13.2"
 assertj = "3.27.7"
 kctfork = "0.15.0"
 # Published Validata (IntelliJ composite / mavenLocal; must match root gradle.properties version)
-validata = "1.0.2"
+validata = "1.1.0"
 
 [libraries]
 # BOMs
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 # Spring Boot / Spring (versions from spring-boot-dependencies unless noted)
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
+jakarta-validation-api = { module = "jakarta.validation:jakarta.validation-api" }
 spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-webmvc" }
 spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }

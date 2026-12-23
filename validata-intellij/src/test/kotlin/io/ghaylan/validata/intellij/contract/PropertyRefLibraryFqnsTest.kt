@@ -52,6 +52,7 @@ class PropertyRefLibraryFqnsTest {
 		assertThat(PropertyRefLibraryFqns.CONSTRAINT_ARG_KIND).isEqualTo("io.ghaylan.validata.schema.ref.ConstraintArgKind")
 		assertThat(PropertyRefLibraryFqns.CONSTRAINT_ARG_TARGET).isEqualTo("io.ghaylan.validata.schema.ref.ConstraintArgTarget")
 		assertThat(PropertyRefLibraryFqns.VALIDATABLE).isEqualTo("io.ghaylan.validata.schema.Validatable")
+		assertThat(PropertyRefLibraryFqns.VALIDATE).isEqualTo("io.ghaylan.validata.schema.Validate")
 	}
 	
 	@Test
@@ -68,6 +69,7 @@ class PropertyRefLibraryFqnsTest {
 			PropertyRefLibraryFqns.CONSTRAINT_ARG_KIND,
 			PropertyRefLibraryFqns.CONSTRAINT_ARG_TARGET,
 			PropertyRefLibraryFqns.VALIDATABLE,
+			PropertyRefLibraryFqns.VALIDATE,
 			PropertyRefLibraryFqns.REQUIRED_WHEN,
 			PropertyRefLibraryFqns.REQUIRED,
 			PropertyRefLibraryFqns.CONSTRAINT_COMPOSITION,

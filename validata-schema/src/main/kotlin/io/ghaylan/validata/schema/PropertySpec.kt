@@ -30,6 +30,9 @@ import io.ghaylan.validata.schema.shape.TypeShape
  * @property read Extracts the value from a container.
  * @property constraints Property-level constraints only; type-use constraints live on [shape].
  * @property errorDocs Docs-only OpenAPI `@ApiError` codes; ignored by the engine.
+ * @property bindingName Spring `@BindParam` name; used only when the type is bound as a `@ModelAttribute`.
+ * @property alias Extra spelling that cross-field references may use (the Jackson wire name on a
+ *   `@ModelAttribute` view, where [externalName] is the binding name).
  * 
  * @author Ghaylan Saada
  */
@@ -39,4 +42,6 @@ data class PropertySpec(
 	val shape: TypeShape,
 	val read: ValueReader,
 	val constraints: List<CompiledConstraint> = emptyList(),
-	val errorDocs: List<SchemaErrorDoc> = emptyList())
+	val errorDocs: List<SchemaErrorDoc> = emptyList(),
+	val bindingName: String? = null,
+	val alias: String? = null)

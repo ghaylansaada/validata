@@ -15,8 +15,12 @@
  */
 package io.ghaylan.validata.processor.analyze
 
+import com.google.devtools.ksp.isAbstract
 import com.google.devtools.ksp.processing.KSPLogger
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.KSValueParameter
 import io.ghaylan.validata.processor.compat.AnnotationFqcn
 import io.ghaylan.validata.processor.compat.TypeClassification
@@ -26,6 +30,7 @@ import io.ghaylan.validata.processor.fqns.ProcessorFqns
 import io.ghaylan.validata.processor.model.EndpointParameterModel
 import io.ghaylan.validata.processor.model.ShapeModel
 import io.ghaylan.validata.schema.request.EndpointArgumentKind
+import io.ghaylan.validata.schema.request.ModelAttributeSchemas
 
 /**
  * Builds flat and body [EndpointParameterModel]s for one handler parameter.
@@ -181,7 +186,7 @@ internal class EndpointParameterBuilder(
 		}
 		
 		if (schemaTarget != null) {
-			val decl = (if (isCollection) elementType else type)?.declaration as? com.google.devtools.ksp.symbol.KSClassDeclaration
+			val decl = (if (isCollection) elementType else type)?.declaration as? KSClassDeclaration
 			val sameCompilation = decl?.containingFile != null
 			val marked = decl != null && decl.has(ProcessorFqns.VALIDATABLE)
 			when {
@@ -211,6 +216,67 @@ internal class EndpointParameterBuilder(
 			bodyElementTypeQualifiedName = elementQ,
 		)
 	}
+	
+	/**
+	 * Whether Spring binds [param] from request parameters as a model attribute.
+	 *
+	 * True for `@ModelAttribute` (unless `binding = false`), and for a parameter with no transport
+	 * annotation, no other annotation than [ProcessorFqns.IMPLICIT_MODEL_ATTRIBUTE_MARKERS], and a
+	 * concrete `@Validatable` type. Any other annotation may belong to a custom argument resolver, so it is left alone.
+	 *
+	 * @param param handler parameter declaration
+	 * @param transports result of [classifyTransport] for [param]
+	 */
+	fun isModelAttribute(
+		param: KSValueParameter,
+		transports: List<EndpointArgumentKind>,
+	): Boolean {
+		val explicit = EndpointDiscovery.findAnnotation(param, ProcessorFqns.MODEL_ATTRIBUTE)
+		if (explicit != null) {
+			return explicit.arguments.firstOrNull { it.name?.asString() == "binding" }?.value != false
+		}
+		if (transports.isNotEmpty()) return false
+		if (!param.annotations.all { AnnotationFqcn.of(it) in ProcessorFqns.IMPLICIT_MODEL_ATTRIBUTE_MARKERS }) return false
+		val decl = param.type.resolve().declaration as? KSClassDeclaration ?: return false
+		return decl.has(ProcessorFqns.VALIDATABLE) && isBindable(decl)
+	}
+	
+	/**
+	 * Builds the `QUERY` parameter model for a model attribute, or reports why its type cannot be one.
+	 *
+	 * @param param parameter accepted by [isModelAttribute]
+	 * @param ownerQ declaring handler class FQCN
+	 * @return the model, or `null` after logging a KSP error
+	 */
+	fun buildModelAttributeParameter(
+		param: KSValueParameter,
+		ownerQ: String,
+	): EndpointParameterModel? {
+		val declaredName = param.name?.asString()
+			?: "model"
+		val type = param.type.resolve()
+		val decl = type.declaration as? KSClassDeclaration
+		val qName = decl?.qualifiedName?.asString()
+		
+		if (qName == null || !decl.has(ProcessorFqns.VALIDATABLE) || !isBindable(decl)) {
+			logger.error(
+				"@ModelAttribute parameter '$declaredName' on '$ownerQ' must be a concrete @Validatable class " +
+					"(not a scalar, collection, map, interface, abstract or sealed type), but is '${qName ?: type}'.",
+				param,
+			)
+			return null
+		}
+		
+		return EndpointParameterModel(
+			kind = EndpointArgumentKind.QUERY,
+			declaredName = declaredName,
+			resolvedName = ModelAttributeSchemas.SLOT_PREFIX + declaredName,
+			modelTypeQualifiedName = qName,
+		)
+	}
+	
+	private fun isBindable(decl: KSClassDeclaration): Boolean =
+		decl.classKind == ClassKind.CLASS && !decl.isAbstract() && Modifier.SEALED !in decl.modifiers
 	
 	/**
 	 * Collects Spring transport annotations on [param].

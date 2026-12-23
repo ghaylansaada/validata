@@ -48,5 +48,10 @@ internal data class SchemaModel(
 	val qualifiedName: String,
 	val properties: List<PropertyModel>,
 	val isPolymorphicRoot: Boolean,
-	val subtypeQualifiedNames: List<String>
+	val subtypeQualifiedNames: List<String>,
+	/**
+	 * Properties that get `Type_` path constants. Same as [properties], except on polymorphic roots,
+	 * where [properties] is empty (subtypes are validated) but the parent's own fields are listed here.
+	 */
+	val pathProperties: List<PropertyModel> = properties,
 )

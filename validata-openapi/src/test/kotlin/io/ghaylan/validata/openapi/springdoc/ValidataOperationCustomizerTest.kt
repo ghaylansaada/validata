@@ -30,6 +30,8 @@ import io.ghaylan.validata.schema.ObjectSchema
 import io.ghaylan.validata.schema.PropertySpec
 import io.ghaylan.validata.schema.ValueReader
 import io.ghaylan.validata.schema.constraint.CompiledConstraint
+import io.ghaylan.validata.schema.request.EndpointArgumentKind
+import io.ghaylan.validata.schema.request.EndpointArgumentSlot
 import io.ghaylan.validata.schema.request.EndpointSchema
 import io.ghaylan.validata.schema.shape.ScalarKind
 import io.ghaylan.validata.schema.shape.ScalarShape
@@ -40,6 +42,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.method.HandlerMethod
 
 /**
@@ -157,11 +160,62 @@ class ValidataOperationCustomizerTest {
 		assertThat(schema.extensions?.get(ConstraintExtensionKeys.CONSTRAINTS)).isNull()
 	}
 	
+	@Test
+	@DisplayName("replaces the object parameter of a renamed @ModelAttribute with one parameter per field")
+	fun expandsRenamedModelAttribute() {
+		val method = ProbeController::class.java.getMethod("search", ProbeFilter::class.java)
+		val handler = HandlerMethod(ProbeController(), method)
+		val endpointId = method.getUniqueIdentifier()
+		val registry = ValidationRegistry()
+		registry.registerStaticSchemas(
+			mapOf(
+				endpointId to EndpointSchema(
+					id = endpointId,
+					queryParams = ObjectSchema(
+						type = Map::class.java,
+						properties = listOf(
+							PropertySpec(
+								declaredName = "name",
+								externalName = "name",
+								shape = ScalarShape(ScalarKind.STRING),
+								read = ValueReader { null },
+							),
+						),
+					),
+					groups = setOf(OnDefault::class),
+					argumentLayout = listOf(
+						EndpointArgumentSlot(EndpointArgumentKind.QUERY, "@ModelAttribute:filter"),
+					),
+				),
+			),
+		)
+		val operation = Operation().apply {
+			parameters = mutableListOf(
+				Parameter().name("criteria")
+					.`in`("query")
+					.schema(Schema<Any>()),
+			)
+		}
+		
+		ValidataOperationCustomizer(registry = registry, mappers = emptyList())
+			.customize(operation, handler)
+		
+		assertThat(operation.parameters.map { it.name }).containsExactly("name")
+	}
+	
 	private class ProbeController {
 		
 		@Suppress("unused")
 		fun lookup(name: String) = Unit
+		
+		@Suppress("unused")
+		fun search(
+			@ModelAttribute("criteria")
+			filter: ProbeFilter
+		) = Unit
 	}
+	
+	private data class ProbeFilter(val name: String? = null)
 	
 	private class CountingPublisher: ErrorDocPublisher {
 		

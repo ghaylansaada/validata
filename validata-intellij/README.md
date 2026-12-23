@@ -1,6 +1,6 @@
 # validata-intellij
 
-**Marketplace / plugin id:** `io.ghaylan.validata`  
+**Marketplace / plugin id:** `io.ghaylansaada.validata`  
 **Artifact:** IntelliJ IDEA plugin ZIP — editor DX for Validata annotation strings; **not** an app dependency.
 
 | Piece                        | Value                                                                                                  |
@@ -258,6 +258,11 @@ interface Root {
 }
 ```
 
+### `@ModelAttribute` on `@Validate` handlers
+
+Mirrors two KSP errors: `@ModelAttribute` on a type that is not a concrete `@Validatable` class, and
+`@ModelAttribute` combined with `@RequestBody`, `@RequestParam`, `@RequestHeader` or `@PathVariable`.
+
 ### `@ApiError` catalog DX
 
 When OpenAPI presentation annotations are on the module classpath:
@@ -438,6 +443,7 @@ publish in the same Gradle invocation).
 ./gradlew -p validata-intellij test
 ./gradlew -p validata-intellij runIde          # sandbox IDE
 ./gradlew -p validata-intellij buildPlugin     # ZIP under build/distributions/
+./gradlew -p validata-intellij verifyPlugin    # binary compatibility with the target IDE
 ```
 
 **Tests:**
@@ -460,13 +466,13 @@ Internal packages follow a strict DAG (nothing points upward against the diagram
 
 | Package           | Responsibility                                                                              |
 |-------------------|---------------------------------------------------------------------------------------------|
-| `contract`        | FQCN strings for classpath discovery (`PropertyRefLibraryFqns`, OpenAPI presentation FQCNs) |
+| `contract`        | FQCN strings for classpath discovery (library, OpenAPI presentation and Spring Web FQCNs)   |
 | `path`            | Segment split + IDE text ranges on top of schema `PropertyPath`                             |
 | `typing`          | `ValidatorTypeView` and related type views shared by discovery / analysis                   |
 | `model`           | Host DTOs (`PropertyRef` / `ConstraintArg` metadata) — no reverse imports                   |
 | `discovery.cache` | `ConstraintDiscoveryCache` + cached result / entry types                                    |
 | `discovery`       | `PsiClassLookup`; subpackages for property-ref, constraint-arg, validatedBy, composition    |
-| `analysis`        | Scalar kinds, validator fit, literals, `@Validatable`, `@ApiError`                          |
+| `analysis`        | Scalar kinds, validator fit, literals, `@Validatable`, `@ApiError`, `@ModelAttribute`       |
 | `scope`           | Sibling / flat-params / element-root resolution                                             |
 | `resolve`         | `PsiReference` implementations (paths + enum literals)                                      |
 | `editor`          | Annotators, completion, references, injectors, colors — wired from `plugin.xml`             |
@@ -522,7 +528,7 @@ Registered in `META-INF/plugin.xml` (id / version / description / vendor patched
 | Extension                                          | Role                                                                                           |
 |----------------------------------------------------|------------------------------------------------------------------------------------------------|
 | `psi.referenceContributor`                         | Property paths, enum literals, `@Validatable` strings, `@ApiError` codes                       |
-| `annotator` ×7                                     | Paths, subject types, **composition**, missing metadata, literals, `@Validatable`, `@ApiError` |
+| `annotator` ×8                                     | Paths, subject types, **composition**, missing metadata, literals, `@Validatable`, `@ApiError`, `@ModelAttribute` |
 | `completion.contributor` + `completion.confidence` | Basic completion + autopopup inside Validata string hosts                                      |
 | `typedHandler`                                     | Schedules autopopup while typing in those hosts                                                |
 | `multiHostInjector`                                | RegExp language into `@ConstraintArg(REGEX)` strings                                           |

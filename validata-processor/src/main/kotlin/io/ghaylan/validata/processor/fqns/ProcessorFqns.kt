@@ -190,6 +190,24 @@ internal object ProcessorFqns {
 	 */
 	const val REQUEST_BODY = "org.springframework.web.bind.annotation.RequestBody"
 	
+	/** Spring `@ModelAttribute`. */
+	const val MODEL_ATTRIBUTE = "org.springframework.web.bind.annotation.ModelAttribute"
+
+	/** Spring `@BindParam` (data-binding name override). */
+	const val BIND_PARAM = "org.springframework.web.bind.annotation.BindParam"
+
+	/** Jakarta `@Valid`; allowed on an implicit model attribute. */
+	const val VALID = "jakarta.validation.Valid"
+
+	/** Spring `@Validated`; allowed on an implicit model attribute. */
+	const val VALIDATED = "org.springframework.validation.annotation.Validated"
+	
+	/** springdoc `@ParameterObject`; allowed on an implicit model attribute. */
+	const val PARAMETER_OBJECT = "org.springdoc.core.annotations.ParameterObject"
+	
+	/** Swagger `@Parameter`; allowed on an implicit model attribute. */
+	const val SWAGGER_PARAMETER = "io.swagger.v3.oas.annotations.Parameter"
+
 	/**
 	 * Spring `@RequestParam` — classifies a handler parameter as a query parameter.
 	 *
@@ -242,6 +260,9 @@ internal object ProcessorFqns {
 	 */
 	const val GENERATED_FALLBACK_PACKAGE = "io.ghaylan.validata.generated"
 	
+	/** Annotations that leave a `@Validatable` handler parameter an implicit model attribute. */
+	val IMPLICIT_MODEL_ATTRIBUTE_MARKERS: Set<String> = setOf(VALID, VALIDATED, PARAMETER_OBJECT, SWAGGER_PARAMETER)
+	
 	/**
 	 * Every type / annotation FQCN this processor matches by string during analysis.
 	 *
@@ -272,6 +293,12 @@ internal object ProcessorFqns {
 		REQUEST_SCHEMA_MODULE_SPI,
 		VALIDATE,
 		REQUEST_BODY,
+		MODEL_ATTRIBUTE,
+		BIND_PARAM,
+		VALID,
+		VALIDATED,
+		PARAMETER_OBJECT,
+		SWAGGER_PARAMETER,
 		REQUEST_PARAM,
 		REQUEST_HEADER,
 		PATH_VARIABLE,

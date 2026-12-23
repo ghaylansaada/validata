@@ -162,4 +162,22 @@ class OpenApiDocsIT(
 				}
 			}
 	}
+	
+	@Test
+	@DisplayName("@ModelAttribute is documented as one query parameter per bound field")
+	fun modelAttributeDocumentedAsQueryParameters() {
+		val parameters = "$.paths['/api/users'].get.parameters"
+		mockMvc.get("/v3/api-docs")
+			.andExpect {
+				status { isOk() }
+				jsonPath("$parameters[?(@.name == 'filter')]") { isEmpty() }
+				jsonPath("$parameters[?(@.name == 'name')].required") { value(true) }
+				jsonPath("$parameters[?(@.name == 'name')].schema.minLength") { value(2) }
+				jsonPath("$parameters[?(@.name == 'min_age')].schema.minimum") { value(18) }
+				jsonPath("$parameters[?(@.name == 'nickname')].schema.maxLength") { value(20) }
+				jsonPath("$parameters[?(@.name == 'address.city')].schema.minLength") { value(2) }
+				jsonPath("$parameters[?(@.name == 'labels')].style") { value("deepObject") }
+				jsonPath("$parameters[?(@.name == 'labels')].schema.additionalProperties.maxLength") { value(30) }
+			}
+	}
 }

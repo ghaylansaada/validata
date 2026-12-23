@@ -116,6 +116,23 @@ internal class EndpointModelBuilder(
 		
 		for (param in function.parameters) {
 			val kinds = parameters.classifyTransport(param)
+			if (parameters.isModelAttribute(param, kinds)) {
+				if (kinds.isNotEmpty()) {
+					logger.error(
+						"Parameter '${param.name?.asString()}' on '$ownerQ.${function.simpleName.asString()}' " +
+							"cannot be both @ModelAttribute and ${kinds.joinToString(" and ")}. Use a single transport annotation.",
+						param,
+					)
+				}
+				val attribute = if (kinds.isEmpty()) parameters.buildModelAttributeParameter(param, ownerQ) else null
+				if (attribute == null) {
+					argumentLayout += EndpointArgumentSlotModel(EndpointArgumentKind.OTHER)
+				} else {
+					parametersOut += attribute
+					argumentLayout += EndpointArgumentSlotModel(EndpointArgumentKind.QUERY, attribute.resolvedName)
+				}
+				continue
+			}
 			when {
 				kinds.isEmpty() -> {
 					argumentLayout += EndpointArgumentSlotModel(EndpointArgumentKind.OTHER)
